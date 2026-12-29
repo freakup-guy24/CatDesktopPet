@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#09090D"/>
+      <stop offset="55%" stop-color="#12121B"/>
+      <stop offset="100%" stop-color="#191322"/>
+    </linearGradient>
+    <linearGradient id="slabTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#222232"/>
+      <stop offset="100%" stop-color="#161622"/>
+    </linearGradient>
+    <linearGradient id="slabLeft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#171724"/>
+      <stop offset="100%" stop-color="#0E0E17"/>
+    </linearGradient>
+    <linearGradient id="slabRight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#11111B"/>
+      <stop offset="100%" stop-color="#0A0A10"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#E5484D"/>
+      <stop offset="100%" stop-color="#FF7A59"/>
+    </linearGradient>
+    <radialGradient id="glowRed" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#E5484D" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#E5484D" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowAmber" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FBBF24" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#FBBF24" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow3d" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="12" flood-color="#000000" flood-opacity="0.65"/>
+    </filter>
+  </defs>
+
+  <!-- Obsidian Background -->
+  <rect width="960" height="400" rx="18" fill="url(#bgGrad)" stroke="#262636" stroke-width="1.5"/>
+  <circle cx="710" cy="185" r="210" fill="url(#glowRed)"/>
+
+  <!-- Subtle 3D Perspective Grid Floor -->
+  <g stroke="#222233" stroke-width="1" opacity="0.55">
+    <line x1="420" y1="310" x2="900" y2="180"/>
+    <line x1="460" y1="345" x2="940" y2="215"/>
+    <line x1="500" y1="380" x2="960" y2="255"/>
+    <line x1="450" y1="220" x2="880" y2="365"/>
+    <line x1="530" y1="190" x2="940" y2="330"/>
+    <line x1="610" y1="160" x2="960" y2="280"/>
+  </g>
+
+  <!-- Left Typography Panel -->
+  <g transform="translate(46, 56)">
+    <rect x="0" y="0" width="166" height="26" rx="13" fill="#181824" stroke="#303044"/>
+    <circle cx="15" cy="13" r="4" fill="#30A46C">
+      <animate attributeName="opacity" values="1;0.35;1" dur="2s" repeatCount="indefinite"/>
+    </circle>
+    <text x="27" y="17" fill="#C8C8DA" font-family="monospace" font-size="11" font-weight="bold">v26.0.4 // 100% OFFLINE</text>
+
+    <text x="0" y="76" fill="#F4F4F8" font-family="sans-serif" font-size="40" font-weight="800">力 Ryoku Pets</text>
+    <text x="0" y="110" fill="#9E9EB4" font-family="sans-serif" font-size="16">HD Smooth &amp; 16-Bit Pixel Desktop Companions</text>
+    <text x="0" y="134" fill="#9E9EB4" font-family="sans-serif" font-size="16">for Android &amp; CapivaOS PC</text>
+
+    <!-- 3D Feature Pills -->
+    <g transform="translate(0, 162)">
+      <rect x="0" y="0" width="128" height="32" rx="8" fill="#1B1B28" stroke="#2D2D40"/>
+      <text x="64" y="20" fill="#F4F4F8" font-family="monospace" font-size="12" text-anchor="middle">12 Species</text>
+
+      <rect x="138" y="0" width="142" height="32" rx="8" fill="#1B1B28" stroke="#2D2D40"/>
+      <text x="209" y="20" fill="#F4F4F8" font-family="monospace" font-size="12" text-anchor="middle">HD &lt;-&gt; Pixel</text>
+
+      <rect x="0" y="42" width="148" height="32" rx="8" fill="#1B1B28" stroke="#2D2D40"/>
+      <text x="74" y="62" fill="#F4F4F8" font-family="monospace" font-size="12" text-anchor="middle">Corner House</text>
+
+      <rect x="158" y="42" width="152" height="32" rx="8" fill="#E5484D"/>
+      <text x="234" y="62" fill="#FFFFFF" font-family="monospace" font-size="12" font-weight="bold" text-anchor="middle">Box Jumping</text>
+    </g>
+
+    <text x="0" y="276" fill="#6F6F88" font-family="monospace" font-size="11.5">32-BIT  |  64-BIT  |  x86_64 PC  |  UNIVERSAL APK</text>
+  </g>
+
+  <!-- Right 3D Isometric Desktop Scene (Floating) -->
+  <g filter="url(#shadow3d)">
+    <animateTransform attributeName="transform" type="translate" values="0,0; 0,-6; 0,0" dur="4.2s" repeatCount="indefinite"/>
+
+    <!-- Isometric 3D Base Taskbar Slab -->
+    <polygon points="470,275 700,190 910,270 680,355" fill="url(#slabTop)" stroke="#35354B" stroke-width="1.5"/>
+    <polygon points="470,275 680,355 680,375 470,295" fill="url(#slabLeft)" stroke="#29293B"/>
+    <polygon points="680,355 910,270 910,290 680,375" fill="url(#slabRight)" stroke="#242436"/>
+
+    <!-- Floating 3D App Chat Box Window on top of Desk -->
+    <g transform="translate(0, -14)">
+      <polygon points="515,215 685,152 790,192 620,255" fill="#1D1E2E" stroke="#3E4160" stroke-width="1.5"/>
+      <polygon points="515,215 620,255 620,270 515,230" fill="#131420" stroke="#2D3048"/>
+      <polygon points="620,255 790,192 790,207 620,270" fill="#0F101A" stroke="#282A40"/>
+      <!-- Chat Input Bar Highlight inside 3D Window -->
+      <polygon points="545,214 668,168 708,183 585,229" fill="#2A2D45" stroke="#3CE6B8" stroke-width="1.2"/>
+      <text x="618" y="203" fill="#7DEFD0" font-family="monospace" font-size="9" transform="rotate(-20 618 203)">CHAT BOX</text>
+    </g>
+
+    <!-- 3D Isometric Corner Minka Pet House (Right Corner) -->
+    <g transform="translate(772, 165)">
+      <!-- House Base -->
+      <polygon points="10,48 48,34 86,48 48,62" fill="#EFE6D5" stroke="#181520" stroke-width="1.5"/>
+      <polygon points="10,48 48,62 48,96 10,82" fill="#E3D7C0" stroke="#181520" stroke-width="1.5"/>
+      <polygon points="48,62 86,48 86,82 48,96" fill="#CFC1A8" stroke="#181520" stroke-width="1.5"/>
+      <!-- Glowing Amber Window -->
+      <circle cx="67" cy="69" r="16" fill="url(#glowAmber)"/>
+      <polygon points="60,64 74,59 74,73 60,78" fill="#FBBF24" stroke="#181520" stroke-width="1.2"/>
+      <!-- Door -->
+      <polygon points="22,60 36,65 36,91 22,86" fill="#231E2E" stroke="#181520" stroke-width="1.2"/>
+      <!-- 3D Minka Roof -->
+      <polygon points="2,46 48,14 94,46 48,62" fill="#E5484D" stroke="#181520" stroke-width="1.6"/>
+      <!-- Chimney Smoke Puff -->
+      <circle cx="64" cy="14" r="4" fill="#E2E8F0" opacity="0.65">
+        <animate attributeName="cy" values="16;2;16" dur="2.8s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0.7;0.1;0.7" dur="2.8s" repeatCount="indefinite"/>
+      </circle>
+    </g>
+
+    <!-- Cute Pet #1 Jumping onto the 3D Chat Box -->
+    <g transform="translate(572, 118)">
+      <animateTransform attributeName="transform" type="translate" values="572,120; 572,108; 572,120" dur="1.8s" repeatCount="indefinite"/>
+      <!-- Nameplate -->
+      <rect x="4" y="-16" width="52" height="15" rx="7" fill="#101018" stroke="#FFFFFF" stroke-opacity="0.45"/>
+      <text x="30" y="-5.5" fill="#FFFFFF" font-family="monospace" font-size="9" text-anchor="middle">Mochi</text>
+      <!-- Cat Body & Ears -->
+      <path d="M12,30 C6,24 2,14 9,12" fill="none" stroke="#F59E42" stroke-width="5" stroke-linecap="round"/>
+      <rect x="12" y="22" width="32" height="22" rx="10" fill="#F59E42" stroke="#181520" stroke-width="2"/>
+      <rect x="24" y="30" width="17" height="11" rx="5" fill="#FFF0DC"/>
+      <!-- Head -->
+      <polygon points="28,10 25,0 35,7" fill="#F59E42" stroke="#181520" stroke-width="1.8"/>
+      <polygon points="44,7 53,0 50,10" fill="#F59E42" stroke="#181520" stroke-width="1.8"/>
+      <rect x="26" y="7" width="27" height="23" rx="11" fill="#F59E42" stroke="#181520" stroke-width="2"/>
+      <circle cx="35" cy="17" r="2.6" fill="#241B18"/>
+      <circle cx="45" cy="17" r="2.6" fill="#241B18"/>
+      <circle cx="34" cy="16" r="0.9" fill="#FFFFFF"/>
+      <circle cx="44" cy="16" r="0.9" fill="#FFFFFF"/>
+      <ellipse cx="40" cy="21" rx="2.2" ry="1.5" fill="#FF85A1"/>
+      <!-- Bell Collar -->
+      <rect x="28" y="28" width="20" height="4" rx="2" fill="#E5484D"/>
+      <circle cx="42" cy="33" r="2.8" fill="#FFD23F" stroke="#181520" stroke-width="1.2"/>
+    </g>
+
+    <!-- Cute Pet #2 Capybara with Yuzu on Taskbar -->
+    <g transform="translate(650, 232)">
+      <!-- Nameplate -->
+      <rect x="6" y="-14" width="50" height="15" rx="7" fill="#101018" stroke="#FFFFFF" stroke-opacity="0.45"/>
+      <text x="31" y="-3.5" fill="#FFFFFF" font-family="monospace" font-size="9" text-anchor="middle">Chonk</text>
+      <rect x="10" y="22" width="36" height="23" rx="11" fill="#9C7454" stroke="#181520" stroke-width="2"/>
+      <rect x="26" y="8" width="30" height="23" rx="11" fill="#9C7454" stroke="#181520" stroke-width="2"/>
+      <rect x="40" y="16" width="16" height="12" rx="6" fill="#C9A382"/>
+      <line x1="34" y1="17" x2="40" y2="17" stroke="#221814" stroke-width="2" stroke-linecap="round"/>
+      <line x1="46" y1="17" x2="52" y2="17" stroke="#221814" stroke-width="2" stroke-linecap="round"/>
+      <!-- Yuzu Orange on Head -->
+      <circle cx="38" cy="4" r="5" fill="#FF9F1C" stroke="#181520" stroke-width="1.6"/>
+      <ellipse cx="42" cy="-1" rx="3" ry="1.6" fill="#38B000"/>
+    </g>
+
+    <!-- Animated Glowing Red Laser Dot -->
+    <g>
+      <circle cx="715" cy="248" r="10" fill="#FF2A4B" opacity="0.35">
+        <animate attributeName="cx" values="715;660;740;715" dur="3.6s" repeatCount="indefinite"/>
+        <animate attributeName="cy" values="248;225;275;248" dur="3.6s" repeatCount="indefinite"/>
+      </circle>
+      <circle cx="715" cy="248" r="4" fill="#FF2A4B">
+        <animate attributeName="cx" values="715;660;740;715" dur="3.6s" repeatCount="indefinite"/>
+        <animate attributeName="cy" values="248;225;275;248" dur="3.6s" repeatCount="indefinite"/>
+      </circle>
+    </g>
+  </g>
+</svg>
