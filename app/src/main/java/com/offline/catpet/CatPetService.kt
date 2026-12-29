@@ -24,8 +24,10 @@ import android.widget.Button
 import android.widget.LinearLayout
 import androidx.core.app.NotificationCompat
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.random.Random
 
 class CatPetService : Service(), Choreographer.FrameCallback {
@@ -36,7 +38,9 @@ class CatPetService : Service(), Choreographer.FrameCallback {
         const val ACTION_RELOAD = "com.offline.catpet.RELOAD"
         const val ACTION_DROP_TOY = "com.offline.catpet.DROP_TOY"
         const val ACTION_DROP_SNACK = "com.offline.catpet.DROP_SNACK"
+        const val ACTION_LASER = "com.offline.catpet.LASER"
         const val ACTION_PARTY = "com.offline.catpet.PARTY"
+        const val ACTION_NAP_ALL = "com.offline.catpet.NAP_ALL"
 
         private const val CHANNEL_ID = "cat_pet_channel"
         private const val NOTIFICATION_ID = 1042
@@ -48,8 +52,8 @@ class CatPetService : Service(), Choreographer.FrameCallback {
 
     private lateinit var windowManager: WindowManager
     private var settings = PetSettings()
-    private val pets = mutableListOf<PixelPetView>()
-    private val petParams = HashMap<PixelPetView, WindowManager.LayoutParams>()
+    private val pets = mutableListOf<DesktopPetView>()
+    private val petParams = HashMap<DesktopPetView, WindowManager.LayoutParams>()
 
     private var toyView: ToyOverlayView? = null
     private var toyParams: WindowManager.LayoutParams? = null
@@ -87,15 +91,26 @@ class CatPetService : Service(), Choreographer.FrameCallback {
                 if (isRunning) spawnToy(ToyType.YARN)
                 return START_STICKY
             }
+            ACTION_LASER -> {
+                if (isRunning) spawnToy(ToyType.LASER)
+                return START_STICKY
+            }
             ACTION_DROP_SNACK -> {
-                if (isRunning) {
-                    val snacks = ToyType.entries.filter { it.isSnack }
-                    spawnToy(snacks.random())
-                }
+                if (isRunning) spawnToy(ToyType.entries.filter { it.isSnack }.random())
                 return START_STICKY
             }
             ACTION_PARTY -> {
                 if (isRunning) triggerParty()
+                return START_STICKY
+            }
+            ACTION_NAP_ALL -> {
+                if (isRunning) {
+                    pets.forEach { p ->
+                        p.vx = 0f
+                        p.state = PetState.SLEEP
+                        p.stateTimer = 12f
+                    }
+                }
                 return START_STICKY
             }
             else -> {
@@ -116,10 +131,10 @@ class CatPetService : Service(), Choreographer.FrameCallback {
         val nm = getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Pixel Desktop Pets",
+            "Ryoku Desktop Pets",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Keeps your pixel pets roaming on your desktop"
+            description = "Keeps your desktop pets active"
         }
         nm.createNotificationChannel(channel)
 
@@ -127,8 +142,8 @@ class CatPetService : Service(), Choreographer.FrameCallback {
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val toyIntent = PendingIntent.getService(
-            this, 1, Intent(this, CatPetService::class.java).setAction(ACTION_DROP_TOY),
+        val laserIntent = PendingIntent.getService(
+            this, 1, Intent(this, CatPetService::class.java).setAction(ACTION_LASER),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val snackIntent = PendingIntent.getService(
@@ -142,10 +157,10 @@ class CatPetService : Service(), Choreographer.FrameCallback {
 
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_cat)
-            .setContentTitle("Pixel Desktop Pets active")
-            .setContentText("Right-click or long-press a pet for quick menu")
+            .setContentTitle("Ryoku Pets active")
+            .setContentText("Right-click or long-press any pet for quick actions")
             .setContentIntent(openIntent)
-            .addAction(0, "Toy", toyIntent)
+            .addAction(0, "Laser", laserIntent)
             .addAction(0, "Snack", snackIntent)
             .addAction(0, "Stop", stopIntent)
             .setOngoing(true)
@@ -162,13 +177,12 @@ class CatPetService : Service(), Choreographer.FrameCallback {
         settings = PetPrefs.load(this)
         PetSoundEngine.enabled = settings.soundEnabled
         petSizePx = dpToPx(settings.sizeDp)
-        toySizePx = dpToPx((settings.sizeDp * 0.48f).roundToInt().coerceIn(36, 68))
+        toySizePx = dpToPx((settings.sizeDp * 0.45f).roundToInt().coerceIn(34, 66))
         refreshBounds()
 
-        // Rebuild pet views cleanly to match squad
         clearAllPets()
         settings.squad.forEachIndexed { idx, slot ->
-            val view = PixelPetView(
+            val view = DesktopPetView(
                 context = this,
                 slot = slot,
                 onTap = { pet ->
@@ -192,9 +206,7 @@ class CatPetService : Service(), Choreographer.FrameCallback {
                     pet.vx = if (pet.facingRight) 360f else -360f
                     pet.vy = -420f
                 },
-                onSecondaryAction = { pet ->
-                    showQuickMenuFor(pet)
-                },
+                onSecondaryAction = { pet -> showQuickMenuFor(pet) },
                 onDragStart = { pet ->
                     dismissQuickMenu()
                     pet.standingBox = null
@@ -213,8 +225,8 @@ class CatPetService : Service(), Choreographer.FrameCallback {
                     pet.state = PetState.FALLING
                 }
             )
-            view.posX = (minX + 80f + idx * 130f).coerceIn(minX, maxX)
-            view.posY = (minY + 80f + idx * 40f).coerceIn(minY, maxY)
+            view.posX = (minX + 80f + idx * 120f).coerceIn(minX, maxX)
+            view.posY = (minY + 80f + idx * 35f).coerceIn(minY, maxY)
 
             val lp = WindowManager.LayoutParams(
                 petSizePx,
@@ -239,9 +251,10 @@ class CatPetService : Service(), Choreographer.FrameCallback {
         removeToy()
         val tv = ToyOverlayView(this, type).apply {
             posX = (minX + maxX) * 0.5f + (Random.nextFloat() - 0.5f) * 200f
-            posY = minY + 80f
-            vx = (if (Random.nextBoolean()) 1f else -1f) * (160f + Random.nextFloat() * 140f)
+            posY = if (type == ToyType.LASER) (minY + maxY) * 0.6f else minY + 80f
+            vx = (if (Random.nextBoolean()) 1f else -1f) * (170f + Random.nextFloat() * 130f)
             vy = -120f
+            lifeLeft = if (type == ToyType.LASER) 15f else 18f
         }
         val lp = WindowManager.LayoutParams(
             toySizePx,
@@ -283,33 +296,33 @@ class CatPetService : Service(), Choreographer.FrameCallback {
         }
     }
 
-    private fun showQuickMenuFor(pet: PixelPetView) {
+    private fun showQuickMenuFor(pet: DesktopPetView) {
         dismissQuickMenu()
+        val t = settings.uiTheme
         val pad = dpToPx(6)
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(pad, pad, pad, pad)
             background = GradientDrawable().apply {
-                setColor(Color.argb(235, 26, 24, 38))
-                cornerRadius = dpToPx(18).toFloat()
-                setStroke(dpToPx(1), Color.argb(120, 255, 255, 255))
+                setColor(Color.parseColor(t.surfaceHex))
+                cornerRadius = dpToPx(14).toFloat()
+                setStroke(dpToPx(1), Color.parseColor(t.borderHex))
             }
         }
 
-        fun addMenuBtn(label: String, onClick: () -> Unit) {
+        fun addMenuBtn(label: String, accent: Boolean = false, onClick: () -> Unit) {
             val btn = Button(this).apply {
                 text = label
-                textSize = 12f
-                setTextColor(Color.WHITE)
+                textSize = 11.5f
+                setTextColor(Color.parseColor(if (accent) "#FFFFFF" else t.inkHex))
                 background = GradientDrawable().apply {
-                    setColor(Color.argb(80, 255, 255, 255))
-                    cornerRadius = dpToPx(12).toFloat()
+                    setColor(Color.parseColor(if (accent) t.accentHex else t.surfaceAltHex))
+                    cornerRadius = dpToPx(10).toFloat()
                 }
-                val lp = LinearLayout.LayoutParams(
+                layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
-                    dpToPx(34)
+                    dpToPx(32)
                 ).apply { setMargins(dpToPx(3), 0, dpToPx(3), 0) }
-                layoutParams = lp
                 setPadding(dpToPx(8), 0, dpToPx(8), 0)
                 minWidth = 0
                 minimumWidth = 0
@@ -321,6 +334,7 @@ class CatPetService : Service(), Choreographer.FrameCallback {
             container.addView(btn)
         }
 
+        addMenuBtn("Laser", accent = true) { spawnToy(ToyType.LASER) }
         addMenuBtn("Toy") { spawnToy(ToyType.YARN) }
         addMenuBtn("Snack") { spawnToy(ToyType.entries.filter { it.isSnack }.random()) }
         addMenuBtn("Nap") {
@@ -339,8 +353,8 @@ class CatPetService : Service(), Choreographer.FrameCallback {
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
 
-        val menuX = (pet.posX - dpToPx(55)).toInt().coerceIn(minX.toInt(), max(minX.toInt(), (maxX - dpToPx(140)).toInt()))
-        val menuY = (pet.posY - dpToPx(52)).toInt().coerceAtLeast(minY.toInt() + dpToPx(8))
+        val menuX = (pet.posX - dpToPx(70)).toInt().coerceIn(minX.toInt(), max(minX.toInt(), (maxX - dpToPx(180)).toInt()))
+        val menuY = (pet.posY - dpToPx(50)).toInt().coerceAtLeast(minY.toInt() + dpToPx(8))
 
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -430,51 +444,60 @@ class CatPetService : Service(), Choreographer.FrameCallback {
             return
         }
 
-        val prevBottom = tv.posY + toySizePx
-        tv.vy += 1550f * dt
-        tv.posX += tv.vx * dt
-        tv.posY += tv.vy * dt
-        tv.rotDeg = (tv.rotDeg + tv.vx * dt * 0.6f) % 360f
-
         val toyMaxX = max(minX, maxX + petSizePx - toySizePx)
         val toyMaxY = max(minY, maxY + petSizePx - toySizePx)
 
-        if (tv.posX <= minX) {
-            tv.posX = minX
-            tv.vx = abs(tv.vx) * 0.85f
-        } else if (tv.posX >= toyMaxX) {
-            tv.posX = toyMaxX
-            tv.vx = -abs(tv.vx) * 0.85f
-        }
+        if (tv.toyType == ToyType.LASER) {
+            tv.laserPhase += dt
+            val wSpan = (toyMaxX - minX) * 0.42f
+            val hSpan = (toyMaxY - minY) * 0.35f
+            val cx = (minX + toyMaxX) * 0.5f
+            val cy = minY + (toyMaxY - minY) * 0.62f
+            tv.posX = (cx + sin(tv.laserPhase * 1.4f) * wSpan).coerceIn(minX, toyMaxX)
+            tv.posY = (cy + cos(tv.laserPhase * 2.1f) * hSpan).coerceIn(minY, toyMaxY)
+        } else {
+            val prevBottom = tv.posY + toySizePx
+            tv.vy += 1550f * dt
+            tv.posX += tv.vx * dt
+            tv.posY += tv.vy * dt
+            tv.rotDeg = (tv.rotDeg + tv.vx * dt * 0.6f) % 360f
 
-        // Land on box tops
-        if (tv.vy > 0f) {
-            val centerX = tv.posX + toySizePx * 0.5f
-            val newBottom = tv.posY + toySizePx
-            for (b in boxes) {
-                if (centerX >= b.left && centerX <= b.right && prevBottom <= b.top + 18 && newBottom >= b.top) {
-                    tv.posY = (b.top - toySizePx).toFloat()
-                    if (abs(tv.vy) > 150f) {
-                        tv.vy = -tv.vy * 0.52f
-                        PetSoundEngine.playBounce()
-                    } else {
-                        tv.vy = 0f
+            if (tv.posX <= minX) {
+                tv.posX = minX
+                tv.vx = abs(tv.vx) * 0.85f
+            } else if (tv.posX >= toyMaxX) {
+                tv.posX = toyMaxX
+                tv.vx = -abs(tv.vx) * 0.85f
+            }
+
+            if (tv.vy > 0f) {
+                val centerX = tv.posX + toySizePx * 0.5f
+                val newBottom = tv.posY + toySizePx
+                for (b in boxes) {
+                    if (centerX >= b.left && centerX <= b.right && prevBottom <= b.top + 18 && newBottom >= b.top) {
+                        tv.posY = (b.top - toySizePx).toFloat()
+                        if (abs(tv.vy) > 150f) {
+                            tv.vy = -tv.vy * 0.52f
+                            PetSoundEngine.playBounce()
+                        } else {
+                            tv.vy = 0f
+                        }
+                        tv.vx *= 0.96f
+                        break
                     }
-                    tv.vx *= 0.96f
-                    break
                 }
             }
-        }
 
-        if (tv.posY >= toyMaxY) {
-            tv.posY = toyMaxY
-            if (abs(tv.vy) > 160f) {
-                tv.vy = -tv.vy * 0.55f
-                PetSoundEngine.playBounce()
-            } else {
-                tv.vy = 0f
+            if (tv.posY >= toyMaxY) {
+                tv.posY = toyMaxY
+                if (abs(tv.vy) > 160f) {
+                    tv.vy = -tv.vy * 0.55f
+                    PetSoundEngine.playBounce()
+                } else {
+                    tv.vy = 0f
+                }
+                tv.vx *= 0.96f
             }
-            tv.vx *= 0.96f
         }
 
         lp.x = tv.posX.toInt()
@@ -483,12 +506,13 @@ class CatPetService : Service(), Choreographer.FrameCallback {
         tv.invalidate()
     }
 
-    private fun stepPet(pet: PixelPetView, dt: Float, boxes: List<PlatformRect>) {
+    private fun stepPet(pet: DesktopPetView, dt: Float, boxes: List<PlatformRect>) {
         pet.animTime += dt
         if (pet.happyTimer > 0f) pet.happyTimer = max(0f, pet.happyTimer - dt)
         if (pet.greetCooldown > 0f) pet.greetCooldown = max(0f, pet.greetCooldown - dt)
+        pet.blinkTimer -= dt
+        if (pet.blinkTimer < -0.14f) pet.blinkTimer = 2.4f + Random.nextFloat() * 3.5f
 
-        // Step particles
         val it = pet.particles.iterator()
         while (it.hasNext()) {
             val p = it.next()
@@ -501,7 +525,6 @@ class CatPetService : Service(), Choreographer.FrameCallback {
         val activeToy = toyView
         val speedScale = max(0.85f, petSizePx / 200f)
 
-        // Check if pet caught active toy or snack
         if (activeToy != null && pet.state != PetState.DRAGGED) {
             val petCx = pet.posX + petSizePx * 0.5f
             val petCy = pet.posY + petSizePx * 0.6f
@@ -515,8 +538,10 @@ class CatPetService : Service(), Choreographer.FrameCallback {
                     pet.state = PetState.DANCE
                     pet.stateTimer = 2.2f
                     PetSoundEngine.playEat()
+                } else if (activeToy.toyType == ToyType.LASER) {
+                    pet.happyTimer = 0.4f
+                    if (Random.nextFloat() < dt * 4f) pet.spawnParticle(1)
                 } else {
-                    // Bat the yarn ball!
                     activeToy.vx = (if (petCx < toyCx) 1f else -1f) * (240f + Random.nextFloat() * 140f)
                     activeToy.vy = -380f - Random.nextFloat() * 150f
                     pet.happyTimer = 0.8f
@@ -524,17 +549,15 @@ class CatPetService : Service(), Choreographer.FrameCallback {
                     PetSoundEngine.playBounce()
                 }
             } else if (pet.state == PetState.SIT || pet.state == PetState.SLEEP || pet.state == PetState.WALK_FLOOR) {
-                // Chase toy!
                 pet.state = PetState.WALK_FLOOR
                 val dir = if (toyCx > petCx) 1f else -1f
-                pet.vx = dir * 240f * speedScale
+                pet.vx = dir * (if (activeToy.toyType == ToyType.LASER) 290f else 240f) * speedScale
                 pet.facingRight = dir > 0f
-                // If toy is higher up, jump!
-                if (toyCy < petCy - petSizePx * 0.45f && pet.vy == 0f && Random.nextFloat() < dt * 2.2f) {
+                if (toyCy < petCy - petSizePx * 0.45f && pet.vy == 0f && Random.nextFloat() < dt * 2.5f) {
                     pet.standingBox = null
                     pet.state = PetState.FALLING
-                    pet.vy = -620f * speedScale
-                    pet.vx = dir * 220f * speedScale
+                    pet.vy = -630f * speedScale
+                    pet.vx = dir * 230f * speedScale
                     PetSoundEngine.playJump()
                 }
             }
@@ -572,7 +595,6 @@ class CatPetService : Service(), Choreographer.FrameCallback {
                     }
                 }
 
-                // Land on an app window / chat box top!
                 var landedOnBox: PlatformRect? = null
                 if (pet.vy > 0f && boxes.isNotEmpty()) {
                     val footX = pet.posX + petSizePx * 0.5f
@@ -614,7 +636,6 @@ class CatPetService : Service(), Choreographer.FrameCallback {
             PetState.WALK_FLOOR -> {
                 val box = pet.standingBox
                 if (box != null) {
-                    // Check if box still exists & pet is still on it
                     val footX = pet.posX + petSizePx * 0.5f
                     val stillValid = boxes.any { it.left == box.left && it.top == box.top && it.right == box.right }
                     if (!stillValid || footX < box.left - 4 || footX > box.right + 4) {
@@ -632,8 +653,7 @@ class CatPetService : Service(), Choreographer.FrameCallback {
                 pet.facingRight = pet.vx >= 0f
                 pet.stateTimer -= dt
 
-                // Occasionally jump onto a nearby higher chat/app box!
-                if (boxes.isNotEmpty() && activeToy == null && Random.nextFloat() < dt * 0.48f) {
+                if (boxes.isNotEmpty() && activeToy == null && Random.nextFloat() < dt * 0.5f) {
                     val footX = pet.posX + petSizePx * 0.5f
                     val curY = pet.posY + petSizePx
                     val target = boxes.firstOrNull { b ->
@@ -645,7 +665,7 @@ class CatPetService : Service(), Choreographer.FrameCallback {
                         pet.standingBox = null
                         pet.state = PetState.FALLING
                         val targetCx = (target.left + target.right) * 0.5f
-                        pet.vx = (if (targetCx > footX) 1f else -1f) * 180f * speedScale
+                        pet.vx = (if (targetCx > footX) 1f else -1f) * 185f * speedScale
                         pet.vy = -590f * speedScale
                         pet.facingRight = pet.vx >= 0f
                         PetSoundEngine.playJump()
@@ -688,7 +708,6 @@ class CatPetService : Service(), Choreographer.FrameCallback {
                             pet.vx = 0f
                         }
                         roll < 0.65f && pet.standingBox != null -> {
-                            // Hop off the box back to desktop
                             pet.standingBox = null
                             pet.state = PetState.FALLING
                             pet.vy = -260f * speedScale
@@ -879,7 +898,7 @@ class CatPetService : Service(), Choreographer.FrameCallback {
         }
     }
 
-    private fun updateViewPos(view: PixelPetView, x: Int, y: Int) {
+    private fun updateViewPos(view: DesktopPetView, x: Int, y: Int) {
         val lp = petParams[view] ?: return
         if (lp.x != x || lp.y != y) {
             lp.x = x

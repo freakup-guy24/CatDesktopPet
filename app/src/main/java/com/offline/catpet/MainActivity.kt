@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
@@ -16,10 +17,12 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -28,11 +31,13 @@ import android.widget.Switch
 import android.widget.TextView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import kotlin.math.max
 import kotlin.math.min
 
 class MainActivity : Activity() {
 
     private lateinit var statusText: TextView
+    private lateinit var topStatusDot: TextView
     private lateinit var boxStatusText: TextView
     private lateinit var toggleBtn: Button
     private lateinit var permBtn: Button
@@ -42,15 +47,16 @@ class MainActivity : Activity() {
 
     private var selectedAnimal = AnimalType.CAT
     private var selectedVariant = PetVariant.GINGER
+    private var selectedAccessory = PetAccessory.BELL_COLLAR
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         settings = PetPrefs.load(this)
-        selectedAnimal = settings.squad.firstOrNull()?.animal ?: AnimalType.CAT
-        selectedVariant = settings.squad.firstOrNull()?.variant ?: PetVariant.GINGER
-        setContentView(buildUi())
-        refreshButtons()
-        refreshSquadChips()
+        val first = settings.squad.firstOrNull()
+        selectedAnimal = first?.animal ?: AnimalType.CAT
+        selectedVariant = first?.variant ?: PetVariant.GINGER
+        selectedAccessory = first?.accessory ?: PetAccessory.BELL_COLLAR
+        rebuildScreen()
     }
 
     override fun onResume() {
@@ -58,88 +64,197 @@ class MainActivity : Activity() {
         refreshButtons()
     }
 
-    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-
-    private fun cardBg(colorHex: String = "#1E1D2B"): GradientDrawable = GradientDrawable().apply {
-        setColor(Color.parseColor(colorHex))
-        cornerRadius = dp(16).toFloat()
-        setStroke(dp(1), Color.parseColor("#323048"))
+    private fun rebuildScreen() {
+        setContentView(buildUi())
+        refreshButtons()
+        refreshSquadChips()
     }
 
-    private fun pillBg(colorHex: String): GradientDrawable = GradientDrawable().apply {
-        setColor(Color.parseColor(colorHex))
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun lithicCard(t: UiTheme, alt: Boolean = false): GradientDrawable = GradientDrawable().apply {
+        setColor(Color.parseColor(if (alt) t.surfaceAltHex else t.surfaceHex))
         cornerRadius = dp(12).toFloat()
+        setStroke(dp(1), Color.parseColor(t.borderHex))
+    }
+
+    private fun pill(bgHex: String, borderHex: String? = null, radiusDp: Int = 9): GradientDrawable = GradientDrawable().apply {
+        setColor(Color.parseColor(bgHex))
+        cornerRadius = dp(radiusDp).toFloat()
+        if (borderHex != null) setStroke(dp(1), Color.parseColor(borderHex))
+    }
+
+    private fun monoTag(text: String, t: UiTheme): TextView = TextView(this).apply {
+        this.text = text
+        textSize = 11f
+        typeface = Typeface.MONOSPACE
+        letterSpacing = 0.08f
+        setTextColor(Color.parseColor(t.mutedHex))
+        setPadding(0, 0, 0, dp(6))
     }
 
     private fun buildUi(): ScrollView {
+        val t = settings.uiTheme
+        val isWide = resources.configuration.screenWidthDp >= 720
+
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(Color.parseColor("#13121C"))
+            setBackgroundColor(Color.parseColor(t.bgHex))
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(28))
+            setPadding(dp(20), dp(16), dp(20), dp(28))
         }
         scroll.addView(root)
 
-        // Header
-        root.addView(TextView(this).apply {
-            text = "Pixel Desktop Pets  v26.0.1"
-            textSize = 22f
-            setTextColor(Color.WHITE)
-        })
-        root.addView(TextView(this).apply {
-            text = "100% Offline  •  6 Pixel Animals  •  App & Chat Box Jumping"
-            textSize = 13f
-            setTextColor(Color.parseColor("#A5A3BD"))
-            setPadding(0, dp(2), 0, dp(14))
-        })
+        // Ryoku-style Top Bar
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = lithicCard(t)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+        }
+        root.addView(topBar)
 
-        // Live Preview + Quick Launch Card
-        val heroCard = LinearLayout(this).apply {
+        val brandCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = cardBg("#1C1B29")
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        root.addView(heroCard)
+        topBar.addView(brandCol)
 
-        previewView = PreviewStageView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(110)
-            )
-            setOnClickListener { triggerHappy() }
+        brandCol.addView(TextView(this).apply {
+            text = "力 RYOKU • PETS"
+            textSize = 17f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.parseColor(t.inkHex))
+        })
+        brandCol.addView(TextView(this).apply {
+            text = "v26.0.3  //  HD OFFLINE COMPANIONS"
+            textSize = 11f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.parseColor(t.mutedHex))
+        })
+
+        topStatusDot = TextView(this).apply {
+            textSize = 11f
+            typeface = Typeface.MONOSPACE
+            setPadding(dp(10), dp(5), dp(10), dp(5))
         }
-        heroCard.addView(previewView)
+        topBar.addView(topStatusDot)
 
-        statusText = TextView(this).apply {
-            textSize = 14f
-            gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(10))
-        }
-        heroCard.addView(statusText)
-
-        permBtn = Button(this).apply {
-            text = "1. Grant 'Display over other apps'"
-            setTextColor(Color.WHITE)
-            background = pillBg("#D97706")
-            setOnClickListener {
-                startActivity(
-                    Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:$packageName")
-                    )
-                )
-            }
-        }
-        heroCard.addView(permBtn)
-
-        toggleBtn = Button(this).apply {
-            setTextColor(Color.WHITE)
-            background = pillBg("#6366F1")
+        // Live Theme Skin Strip (inspired by ryoku.dev)
+        val themeScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(8) }
+            ).apply { topMargin = dp(10) }
+        }
+        root.addView(themeScroll)
+
+        val themeStrip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        themeScroll.addView(themeStrip)
+
+        for (theme in UiTheme.entries) {
+            val active = theme == t
+            themeStrip.addView(Button(this).apply {
+                text = if (active) "• ${theme.label}" else theme.label
+                textSize = 11.5f
+                typeface = Typeface.MONOSPACE
+                setTextColor(Color.parseColor(if (active) "#FFFFFF" else t.mutedHex))
+                background = pill(if (active) t.accentHex else t.surfaceHex, t.borderHex, 8)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    dp(32)
+                ).apply { setMargins(0, 0, dp(6), 0) }
+                setPadding(dp(10), 0, dp(10), 0)
+                minWidth = 0
+                minimumWidth = 0
+                setOnClickListener {
+                    if (settings.uiTheme != theme) {
+                        settings = settings.copy(uiTheme = theme)
+                        PetPrefs.save(this@MainActivity, settings)
+                        if (CatPetService.isRunning) {
+                            startService(Intent(this@MainActivity, CatPetService::class.java).setAction(CatPetService.ACTION_RELOAD))
+                        }
+                        rebuildScreen()
+                    }
+                }
+            })
+        }
+
+        // Responsive Bento Grid (2 columns on PC desktop, 1 column on narrow screens)
+        val grid = LinearLayout(this).apply {
+            orientation = if (isWide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+        }
+        root.addView(grid)
+
+        val leftCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = if (isWide) {
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(8) }
+            } else {
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            }
+        }
+        val rightCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = if (isWide) {
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(8) }
+            } else {
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }
+            }
+        }
+        grid.addView(leftCol)
+        grid.addView(rightCol)
+
+        // LEFT 01 // STAGE
+        val stageCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = lithicCard(t)
+            setPadding(dp(16), dp(14), dp(16), dp(16))
+        }
+        leftCol.addView(stageCard)
+        stageCard.addView(monoTag("01 // INTERACTIVE STAGE (HOVER OR TAP)", t))
+
+        previewView = PreviewStageView(this, t).apply {
+            setPet(selectedAnimal, selectedVariant, selectedAccessory)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(138))
+        }
+        stageCard.addView(previewView)
+
+        statusText = TextView(this).apply {
+            textSize = 13f
+            typeface = Typeface.MONOSPACE
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(10))
+        }
+        stageCard.addView(statusText)
+
+        permBtn = Button(this).apply {
+            text = "GRANT OVERLAY PERMISSION"
+            textSize = 12.5f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.WHITE)
+            background = pill("#D97706")
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            }
+        }
+        stageCard.addView(permBtn)
+
+        toggleBtn = Button(this).apply {
+            textSize = 13f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.WHITE)
+            background = pill(t.accentHex)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6) }
             setOnClickListener {
                 if (CatPetService.isRunning) {
                     startService(Intent(this@MainActivity, CatPetService::class.java).setAction(CatPetService.ACTION_STOP))
@@ -149,105 +264,174 @@ class MainActivity : Activity() {
                 }
             }
         }
-        heroCard.addView(toggleBtn)
+        stageCard.addView(toggleBtn)
 
-        // Toys & Interactions Card
-        val toyRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(12) }
-        }
-        root.addView(toyRow)
-
-        fun addActionBtn(label: String, bgHex: String, action: String) {
-            toyRow.addView(Button(this).apply {
-                text = label
-                textSize = 13f
-                setTextColor(Color.WHITE)
-                background = pillBg(bgHex)
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    setMargins(dp(4), 0, dp(4), 0)
-                }
-                setOnClickListener {
-                    if (!CatPetService.isRunning) startPetService()
-                    toggleBtn.postDelayed({
-                        startService(Intent(this@MainActivity, CatPetService::class.java).setAction(action))
-                    }, 180)
-                }
-            })
-        }
-        addActionBtn("Drop Toy", "#EC4899", CatPetService.ACTION_DROP_TOY)
-        addActionBtn("Feed Snack", "#10B981", CatPetService.ACTION_DROP_SNACK)
-        addActionBtn("Party Jump", "#F59E0B", CatPetService.ACTION_PARTY)
-
-        // Animal & Variant Studio Card
-        val studioCard = LinearLayout(this).apply {
+        // LEFT 02 // INTERACTIONS
+        val actCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = cardBg()
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = lithicCard(t)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(12) }
         }
-        root.addView(studioCard)
+        leftCol.addView(actCard)
+        actCard.addView(monoTag("02 // TOYS & INTERACTIONS", t))
 
-        studioCard.addView(TextView(this).apply {
-            text = "Choose Pixel Animal & Color Variant"
-            textSize = 16f
-            setTextColor(Color.WHITE)
-            setPadding(0, 0, 0, dp(8))
+        fun addActionRow(items: List<Triple<String, String, String>>) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(6) }
+            }
+            for ((label, bg, action) in items) {
+                row.addView(Button(this).apply {
+                    text = label
+                    textSize = 12f
+                    typeface = Typeface.MONOSPACE
+                    setTextColor(Color.parseColor(if (bg == t.surfaceAltHex) t.inkHex else "#FFFFFF"))
+                    background = pill(bg, t.borderHex)
+                    layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(3), 0, dp(3), 0) }
+                    setOnClickListener {
+                        if (!CatPetService.isRunning) startPetService()
+                        toggleBtn.postDelayed({
+                            startService(Intent(this@MainActivity, CatPetService::class.java).setAction(action))
+                        }, 180)
+                    }
+                })
+            }
+            actCard.addView(row)
+        }
+
+        addActionRow(
+            listOf(
+                Triple("LASER", t.accentHex, CatPetService.ACTION_LASER),
+                Triple("YARN", t.surfaceAltHex, CatPetService.ACTION_DROP_TOY),
+                Triple("SNACK", t.goodHex, CatPetService.ACTION_DROP_SNACK)
+            )
+        )
+        addActionRow(
+            listOf(
+                Triple("PARTY", t.surfaceAltHex, CatPetService.ACTION_PARTY),
+                Triple("NAP ALL", t.surfaceAltHex, CatPetService.ACTION_NAP_ALL)
+            )
+        )
+
+        // LEFT 03 // BOX RADAR
+        val boxCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = lithicCard(t)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+        }
+        leftCol.addView(boxCard)
+        boxCard.addView(monoTag("03 // APP & CHAT BOX RADAR", t))
+
+        boxStatusText = TextView(this).apply {
+            textSize = 12.5f
+            setPadding(0, 0, 0, dp(10))
+        }
+        boxCard.addView(boxStatusText)
+
+        boxCard.addView(Button(this).apply {
+            text = "CONFIGURE BOX AWARENESS"
+            textSize = 12f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.parseColor(t.inkHex))
+            background = pill(t.surfaceAltHex, t.borderHex)
+            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         })
 
+        // RIGHT 04 // COMPANION STUDIO
+        val studioCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = lithicCard(t)
+            setPadding(dp(16), dp(14), dp(16), dp(16))
+        }
+        rightCol.addView(studioCard)
+        studioCard.addView(monoTag("04 // COMPANION STUDIO", t))
+
         val animals = AnimalType.entries
-        val animalSpinner = Spinner(this).apply {
+        studioCard.addView(TextView(this).apply {
+            text = "Species"
+            textSize = 12f
+            setTextColor(Color.parseColor(t.mutedHex))
+        })
+        studioCard.addView(Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, animals.map { it.label })
             setSelection(animals.indexOf(selectedAnimal).coerceAtLeast(0))
             onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
                     selectedAnimal = animals[pos]
-                    previewView.setPet(selectedAnimal, selectedVariant)
+                    previewView.setPet(selectedAnimal, selectedVariant, selectedAccessory)
                 }
                 override fun onNothingSelected(p: AdapterView<*>?) {}
             }
-        }
-        studioCard.addView(animalSpinner)
+        })
 
         val variants = PetVariant.entries
-        val variantSpinner = Spinner(this).apply {
+        studioCard.addView(TextView(this).apply {
+            text = "Coat Palette"
+            textSize = 12f
+            setTextColor(Color.parseColor(t.mutedHex))
+            setPadding(0, dp(8), 0, 0)
+        })
+        studioCard.addView(Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, variants.map { it.displayName })
             setSelection(variants.indexOf(selectedVariant).coerceAtLeast(0))
             onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
                     selectedVariant = variants[pos]
-                    previewView.setPet(selectedAnimal, selectedVariant)
+                    previewView.setPet(selectedAnimal, selectedVariant, selectedAccessory)
                 }
                 override fun onNothingSelected(p: AdapterView<*>?) {}
             }
-        }
-        studioCard.addView(variantSpinner)
+        })
 
-        val squadBtnRow = LinearLayout(this).apply {
+        val accs = PetAccessory.entries
+        studioCard.addView(TextView(this).apply {
+            text = "Accessory"
+            textSize = 12f
+            setTextColor(Color.parseColor(t.mutedHex))
+            setPadding(0, dp(8), 0, 0)
+        })
+        studioCard.addView(Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, accs.map { it.label })
+            setSelection(accs.indexOf(selectedAccessory).coerceAtLeast(0))
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                    selectedAccessory = accs[pos]
+                    previewView.setPet(selectedAnimal, selectedVariant, selectedAccessory)
+                }
+                override fun onNothingSelected(p: AdapterView<*>?) {}
+            }
+        })
+
+        val squadBtns = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(10) }
         }
-        studioCard.addView(squadBtnRow)
+        studioCard.addView(squadBtns)
 
-        squadBtnRow.addView(Button(this).apply {
-            text = "Set Main Pet"
+        squadBtns.addView(Button(this).apply {
+            text = "SET MAIN"
+            textSize = 12f
+            typeface = Typeface.MONOSPACE
             setTextColor(Color.WHITE)
-            background = pillBg("#4F46E5")
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                setMargins(0, 0, dp(4), 0)
-            }
+            background = pill(t.accentHex)
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { rightMargin = dp(4) }
             setOnClickListener {
                 val updated = settings.squad.toMutableList()
-                val slot = PetSlot(1, selectedAnimal, selectedVariant)
+                val slot = PetSlot(1, selectedAnimal, selectedVariant, selectedAccessory)
                 if (updated.isEmpty()) updated.add(slot) else updated[0] = slot
                 settings = settings.copy(squad = updated)
                 saveAndReload()
@@ -255,17 +439,17 @@ class MainActivity : Activity() {
             }
         })
 
-        squadBtnRow.addView(Button(this).apply {
-            text = "+ Add Companion (Max 4)"
-            setTextColor(Color.WHITE)
-            background = pillBg("#0EA5E9")
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                setMargins(dp(4), 0, 0, 0)
-            }
+        squadBtns.addView(Button(this).apply {
+            text = "+ ADD TO SQUAD (5)"
+            textSize = 12f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.parseColor(t.inkHex))
+            background = pill(t.surfaceAltHex, t.borderHex)
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { leftMargin = dp(4) }
             setOnClickListener {
-                if (settings.squad.size < 4) {
+                if (settings.squad.size < 5) {
                     val nextId = (settings.squad.maxOfOrNull { it.id } ?: 0) + 1
-                    val updated = settings.squad + PetSlot(nextId, selectedAnimal, selectedVariant)
+                    val updated = settings.squad + PetSlot(nextId, selectedAnimal, selectedVariant, selectedAccessory)
                     settings = settings.copy(squad = updated)
                     saveAndReload()
                     refreshSquadChips()
@@ -274,75 +458,42 @@ class MainActivity : Activity() {
         })
 
         studioCard.addView(TextView(this).apply {
-            text = "Active Desktop Squad (tap a chip to remove):"
-            textSize = 13f
-            setTextColor(Color.parseColor("#A5A3BD"))
-            setPadding(0, dp(12), 0, dp(6))
+            text = "Active Squad (tap to remove)"
+            textSize = 11.5f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.parseColor(t.mutedHex))
+            setPadding(0, dp(12), 0, dp(4))
         })
 
-        squadContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
+        squadContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         studioCard.addView(squadContainer)
 
-        // App & Chat Box Jumping Card
-        val boxCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = cardBg()
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(12) }
-        }
-        root.addView(boxCard)
-
-        boxCard.addView(TextView(this).apply {
-            text = "Jump Over Chat Boxes & App Windows"
-            textSize = 16f
-            setTextColor(Color.WHITE)
-        })
-
-        boxStatusText = TextView(this).apply {
-            textSize = 13f
-            setPadding(0, dp(4), 0, dp(10))
-        }
-        boxCard.addView(boxStatusText)
-
-        boxCard.addView(Button(this).apply {
-            text = "Open Accessibility Settings ('Pixel Pet Box Awareness')"
-            setTextColor(Color.WHITE)
-            background = pillBg("#7C3AED")
-            setOnClickListener {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            }
-        })
-
-        // Physics & Display Settings Card
+        // RIGHT 05 // SYSTEM PHYSICS
         val cfgCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = cardBg()
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = lithicCard(t)
+            setPadding(dp(16), dp(14), dp(16), dp(16))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(12) }
         }
-        root.addView(cfgCard)
+        rightCol.addView(cfgCard)
+        cfgCard.addView(monoTag("05 // SYSTEM & PHYSICS", t))
 
         val sizeLabel = TextView(this).apply {
-            text = "Pet Size: ${settings.sizeDp}dp"
-            textSize = 15f
-            setTextColor(Color.WHITE)
+            text = "Scale: ${settings.sizeDp}dp"
+            textSize = 13f
+            setTextColor(Color.parseColor(t.inkHex))
         }
         cfgCard.addView(sizeLabel)
         cfgCard.addView(SeekBar(this).apply {
-            max = 88
-            progress = settings.sizeDp - 64
+            max = 96
+            progress = settings.sizeDp - 68
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
-                    val v = 64 + p
-                    sizeLabel.text = "Pet Size: ${v}dp"
+                    val v = 68 + p
+                    sizeLabel.text = "Scale: ${v}dp"
                     if (fromUser) {
                         settings = settings.copy(sizeDp = v)
                         saveAndReload()
@@ -354,10 +505,10 @@ class MainActivity : Activity() {
         })
 
         val offsetLabel = TextView(this).apply {
-            text = "Bottom Taskbar Floor Offset: ${settings.taskbarOffsetDp}dp"
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            setPadding(0, dp(10), 0, 0)
+            text = "Taskbar Floor Offset: ${settings.taskbarOffsetDp}dp"
+            textSize = 13f
+            setTextColor(Color.parseColor(t.inkHex))
+            setPadding(0, dp(8), 0, 0)
         }
         cfgCard.addView(offsetLabel)
         cfgCard.addView(SeekBar(this).apply {
@@ -365,7 +516,7 @@ class MainActivity : Activity() {
             progress = settings.taskbarOffsetDp
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
-                    offsetLabel.text = "Bottom Taskbar Floor Offset: ${p}dp"
+                    offsetLabel.text = "Taskbar Floor Offset: ${p}dp"
                     if (fromUser) {
                         settings = settings.copy(taskbarOffsetDp = p)
                         saveAndReload()
@@ -376,55 +527,50 @@ class MainActivity : Activity() {
             })
         })
 
-        cfgCard.addView(Switch(this).apply {
-            text = "Jump on App Windows & Chat Boxes"
-            setTextColor(Color.WHITE)
-            isChecked = settings.allowBoxJumping
-            setPadding(0, dp(12), 0, dp(4))
-            setOnCheckedChangeListener { _, checked ->
-                settings = settings.copy(allowBoxJumping = checked)
-                saveAndReload()
-            }
-        })
+        fun addToggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+            cfgCard.addView(Switch(this).apply {
+                text = label
+                textSize = 13.5f
+                setTextColor(Color.parseColor(t.inkHex))
+                isChecked = checked
+                setPadding(0, dp(8), 0, dp(2))
+                setOnCheckedChangeListener { _, c -> onChange(c) }
+            })
+        }
 
-        cfgCard.addView(Switch(this).apply {
-            text = "Climb Screen Side & Top Edges"
-            setTextColor(Color.WHITE)
-            isChecked = settings.allowClimbing
-            setPadding(0, dp(8), 0, dp(4))
-            setOnCheckedChangeListener { _, checked ->
-                settings = settings.copy(allowClimbing = checked)
-                saveAndReload()
-            }
-        })
-
-        cfgCard.addView(Switch(this).apply {
-            text = "Cute 8-Bit Retro Sounds"
-            setTextColor(Color.WHITE)
-            isChecked = settings.soundEnabled
-            setPadding(0, dp(8), 0, dp(4))
-            setOnCheckedChangeListener { _, checked ->
-                settings = settings.copy(soundEnabled = checked)
-                saveAndReload()
-            }
-        })
+        addToggle("Jump on App Windows & Chat Boxes", settings.allowBoxJumping) {
+            settings = settings.copy(allowBoxJumping = it)
+            saveAndReload()
+        }
+        addToggle("Climb Screen Edges & Top Bar", settings.allowClimbing) {
+            settings = settings.copy(allowClimbing = it)
+            saveAndReload()
+        }
+        addToggle("Retro Chimes & Sound Effects", settings.soundEnabled) {
+            settings = settings.copy(soundEnabled = it)
+            saveAndReload()
+        }
 
         return scroll
     }
 
     private fun refreshSquadChips() {
+        val t = settings.uiTheme
         squadContainer.removeAllViews()
         settings.squad.forEachIndexed { idx, slot ->
-            val btn = Button(this).apply {
-                text = "#${idx + 1}: ${slot.animal.label} (${slot.variant.displayName})" +
-                    if (settings.squad.size > 1) "   [Remove]" else ""
-                textSize = 13f
-                setTextColor(Color.WHITE)
-                background = pillBg("#2B2940")
+            squadContainer.addView(Button(this).apply {
+                text = "0${idx + 1} // ${slot.animal.label} • ${slot.variant.displayName} • ${slot.accessory.label}" +
+                    if (settings.squad.size > 1) "  [×]" else ""
+                textSize = 11.5f
+                typeface = Typeface.MONOSPACE
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                setTextColor(Color.parseColor(t.inkHex))
+                background = pill(t.surfaceAltHex, t.borderHex, 8)
+                setPadding(dp(12), dp(8), dp(12), dp(8))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(6) }
+                ).apply { topMargin = dp(5) }
                 setOnClickListener {
                     if (settings.squad.size > 1) {
                         val updated = settings.squad.toMutableList().apply { removeAt(idx) }
@@ -433,8 +579,7 @@ class MainActivity : Activity() {
                         refreshSquadChips()
                     }
                 }
-            }
-            squadContainer.addView(btn)
+            })
         }
     }
 
@@ -460,61 +605,88 @@ class MainActivity : Activity() {
     }
 
     private fun refreshButtons() {
+        val t = settings.uiTheme
         val hasOverlay = Settings.canDrawOverlays(this)
         permBtn.visibility = if (hasOverlay) View.GONE else View.VISIBLE
         toggleBtn.isEnabled = hasOverlay
+
         if (!hasOverlay) {
-            statusText.text = "Overlay permission required to draw pets on desktop"
-            statusText.setTextColor(Color.parseColor("#F87171"))
-            toggleBtn.text = "Spawn Pixel Pets"
+            statusText.text = "PERMISSION REQUIRED // OVERLAY"
+            statusText.setTextColor(Color.parseColor("#E5484D"))
+            toggleBtn.text = "SPAWN DESKTOP SQUAD"
+            topStatusDot.text = "● LOCKED"
+            topStatusDot.setTextColor(Color.parseColor("#E5484D"))
+            topStatusDot.background = pill(t.surfaceAltHex, t.borderHex, 99)
         } else if (CatPetService.isRunning) {
-            statusText.text = "Active! ${settings.squad.size} pixel pet(s) roaming your desktop"
-            statusText.setTextColor(Color.parseColor("#34D399"))
-            toggleBtn.text = "Stop / Hide Pets"
+            statusText.text = "ONLINE // ${settings.squad.size} ACTIVE ON DESKTOP"
+            statusText.setTextColor(Color.parseColor(t.goodHex))
+            toggleBtn.text = "HIDE DESKTOP SQUAD"
+            topStatusDot.text = "● LIVE"
+            topStatusDot.setTextColor(Color.parseColor(t.goodHex))
+            topStatusDot.background = pill(t.surfaceAltHex, t.goodHex, 99)
         } else {
-            statusText.text = "Ready! Tap below to spawn your pixel squad"
-            statusText.setTextColor(Color.parseColor("#A5A3BD"))
-            toggleBtn.text = "Spawn Pixel Pets"
+            statusText.text = "STANDBY // READY TO SPAWN"
+            statusText.setTextColor(Color.parseColor(t.mutedHex))
+            toggleBtn.text = "SPAWN DESKTOP SQUAD"
+            topStatusDot.text = "○ IDLE"
+            topStatusDot.setTextColor(Color.parseColor(t.mutedHex))
+            topStatusDot.background = pill(t.surfaceAltHex, t.borderHex, 99)
         }
 
         if (BoxRadar.isServiceConnected) {
-            boxStatusText.text = "ACTIVE: Detecting app windows & chat boxes (${BoxRadar.boxes.size} boxes tracked)"
-            boxStatusText.setTextColor(Color.parseColor("#34D399"))
+            boxStatusText.text = "ONLINE // Tracking ${BoxRadar.boxes.size} window & chat box edges"
+            boxStatusText.setTextColor(Color.parseColor(t.goodHex))
         } else {
-            boxStatusText.text = "Optional: Turn ON 'Pixel Pet Box Awareness' in Accessibility so pets can jump onto WhatsApp chat boxes & open windows."
-            boxStatusText.setTextColor(Color.parseColor("#FBBF24"))
+            boxStatusText.text = "OFFLINE // Enable 'Ryoku Pet Box Awareness' in Accessibility to jump onto WhatsApp chat boxes & open windows."
+            boxStatusText.setTextColor(Color.parseColor(t.mutedHex))
         }
     }
 
-    private class PreviewStageView(context: Context) : View(context) {
+    private class PreviewStageView(context: Context, private val theme: UiTheme) : View(context) {
         private var animal = AnimalType.CAT
         private var variant = PetVariant.GINGER
-        private var tick = 0
+        private var acc = PetAccessory.BELL_COLLAR
+        private var animTime = 0f
         private var happyUntil = 0L
+        private var lookX = 0f
+        private var lookY = 0f
         private val handler = Handler(Looper.getMainLooper())
-        private val floorPaint = Paint().apply { color = Color.parseColor("#2E2C42") }
+        private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor(theme.surfaceAltHex) }
+        private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor(theme.borderHex) }
 
         private val ticker = object : Runnable {
             override fun run() {
-                tick++
+                animTime += 0.032f
                 invalidate()
-                handler.postDelayed(this, 180L)
+                handler.postDelayed(this, 32L)
             }
         }
 
         init {
             handler.post(ticker)
+            setOnGenericMotionListener { _, ev ->
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
+                        lookX = ((ev.x / max(1, width)) - 0.5f) * 2f
+                        lookY = ((ev.y / max(1, height)) - 0.45f) * 2f
+                        true
+                    }
+                    MotionEvent.ACTION_HOVER_EXIT -> {
+                        lookX = 0f; lookY = 0f; true
+                    }
+                    else -> false
+                }
+            }
+            setOnClickListener {
+                happyUntil = System.currentTimeMillis() + 1400L
+                PetSoundEngine.playPet()
+            }
         }
 
-        fun setPet(a: AnimalType, v: PetVariant) {
+        fun setPet(a: AnimalType, v: PetVariant, a2: PetAccessory) {
             animal = a
             variant = v
-            invalidate()
-        }
-
-        fun triggerHappy() {
-            happyUntil = System.currentTimeMillis() + 1200L
-            PetSoundEngine.playPet()
+            acc = a2
             invalidate()
         }
 
@@ -525,17 +697,33 @@ class MainActivity : Activity() {
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            val s = min(width, height) * 0.85f
-            canvas.drawRect(0f, height - 8f, width.toFloat(), height.toFloat(), floorPaint)
-            val pose = when {
-                System.currentTimeMillis() < happyUntil -> PetPose.HAPPY
-                tick % 6 == 4 || tick % 6 == 5 -> PetPose.SIT
-                tick % 2 == 0 -> PetPose.WALK_1
-                else -> PetPose.WALK_2
-            }
+            val r = 12f * resources.displayMetrics.density
+            canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r, r, bgPaint)
+            canvas.drawLine(0f, height - 10f, width.toFloat(), height - 10f, linePaint)
+
+            val s = min(width, height) * 0.86f
+            val happy = System.currentTimeMillis() < happyUntil
+            val pose = if (happy) PetPose.HAPPY else if ((animTime.toInt() % 5) == 4) PetPose.SIT else PetPose.WALK
+            val blink = (animTime % 3.4f) > 3.25f
+
             canvas.save()
             canvas.translate((width - s) * 0.5f, (height - s) * 0.5f)
-            PixelSpriteRenderer.drawPet(canvas, animal, variant, pose, s, facingRight = true)
+            HdPetRenderer.drawPet(
+                canvas = canvas,
+                animal = animal,
+                variant = variant,
+                accessory = acc,
+                pose = pose,
+                sizePx = s,
+                facingRight = true,
+                animTime = animTime,
+                lookX = lookX,
+                lookY = lookY,
+                isBlinking = blink
+            )
+            if (happy) {
+                HdPetRenderer.drawHeart(canvas, s * 0.72f, s * 0.22f, s * 0.06f, 230)
+            }
             canvas.restore()
         }
     }

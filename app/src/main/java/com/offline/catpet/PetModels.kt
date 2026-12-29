@@ -5,54 +5,89 @@ import android.graphics.Color
 import org.json.JSONArray
 import org.json.JSONObject
 
+enum class UiTheme(
+    val label: String,
+    val bgHex: String,
+    val surfaceHex: String,
+    val surfaceAltHex: String,
+    val borderHex: String,
+    val inkHex: String,
+    val mutedHex: String,
+    val accentHex: String,
+    val goodHex: String
+) {
+    VANTABLACK("Vantablack", "#09090C", "#111116", "#181820", "#262632", "#F4F4F6", "#8E8E9E", "#E5484D", "#30A46C"),
+    TOKYO_NIGHT("Tokyo Night", "#16161E", "#1A1B26", "#24283B", "#343B58", "#C0CAF5", "#7AA2F7", "#BB9AF7", "#9ECE6A"),
+    ROSE_PINE("Rose Pine", "#191724", "#1F1D2E", "#26233A", "#403D52", "#E0DEF4", "#908CAA", "#EB6F92", "#9CCFD8"),
+    OSAKA_JADE("Osaka Jade", "#0D1512", "#13201B", "#1A2B24", "#2B4439", "#E6F4EE", "#7FAF9A", "#2CE59B", "#52D1A2"),
+    KANAGAWA("Kanagawa", "#181616", "#1F1F28", "#2A2A37", "#363646", "#DCD7BA", "#938AA9", "#E46876", "#98BB6C"),
+    LATTE("Paper Latte", "#EFF1F5", "#FFFFFF", "#E6E9EF", "#CCD0DA", "#4C4F69", "#7C7F93", "#D20F39", "#40A02B")
+}
+
 enum class AnimalType(val label: String, val defaultVariant: PetVariant) {
-    CAT("Pixel Cat", PetVariant.GINGER),
-    DOG("Pixel Shiba", PetVariant.CORGI),
-    FOX("Pixel Fox", PetVariant.RED_FOX),
-    BUNNY("Pixel Bunny", PetVariant.SNOW),
-    DUCK("Pixel Duck", PetVariant.GOLDEN),
-    PANDA("Pixel Panda", PetVariant.TUXEDO)
+    CAT("Cat", PetVariant.GINGER),
+    DOG("Shiba Inu", PetVariant.CORGI),
+    FOX("Kitsune Fox", PetVariant.RED_FOX),
+    BUNNY("Bunny", PetVariant.SNOW),
+    RED_PANDA("Red Panda", PetVariant.RED_PANDA),
+    DUCK("Duckling", PetVariant.GOLDEN),
+    PENGUIN("Penguin", PetVariant.TUXEDO),
+    CAPYBARA("Capybara", PetVariant.CAPY)
 }
 
 enum class PetVariant(
     val displayName: String,
     val c1: Int, // Primary coat
-    val c2: Int, // Secondary / patches / ears / wing
-    val c3: Int, // Belly / muzzle / paws
+    val c2: Int, // Secondary / shading / patches
+    val c3: Int, // Belly / cheeks / paws
     val c4: Int, // Nose / blush / inner ear / beak
     val c5: Int  // Eyes
 ) {
-    GINGER("Ginger Tabby", Color.parseColor("#F59E42"), Color.parseColor("#C86418"), Color.parseColor("#FFE4C4"), Color.parseColor("#FF8FA3"), Color.parseColor("#241B18")),
-    TUXEDO("Tuxedo / Classic", Color.parseColor("#2B2E38"), Color.parseColor("#14161D"), Color.parseColor("#F8F9FA"), Color.parseColor("#FF8FA3"), Color.parseColor("#6EEB83")),
-    CALICO("Calico", Color.parseColor("#FFFDF8"), Color.parseColor("#F08A35"), Color.parseColor("#2D2A32"), Color.parseColor("#FF9EB5"), Color.parseColor("#30241E")),
-    VOID("Void Black", Color.parseColor("#1E1E28"), Color.parseColor("#101018"), Color.parseColor("#303040"), Color.parseColor("#B589D6"), Color.parseColor("#FFD166")),
-    SNOW("Snow White", Color.parseColor("#F5F7FC"), Color.parseColor("#DCE2F2"), Color.parseColor("#FFFFFF"), Color.parseColor("#FF9EC4"), Color.parseColor("#4EA8DE")),
-    SIAMESE("Siamese", Color.parseColor("#F2E2CE"), Color.parseColor("#5C4033"), Color.parseColor("#FAF2E6"), Color.parseColor("#E09F96"), Color.parseColor("#4DA6FF")),
-    SAKURA("Sakura Pink", Color.parseColor("#FFB7D5"), Color.parseColor("#E87EA8"), Color.parseColor("#FFF0F6"), Color.parseColor("#FF5C8A"), Color.parseColor("#4A2040")),
-    CYBER("Cyber Mint", Color.parseColor("#48E5C2"), Color.parseColor("#1B998B"), Color.parseColor("#E8FFF9"), Color.parseColor("#FF6B9D"), Color.parseColor("#172121")),
-    GOLDEN("Golden Sunny", Color.parseColor("#FFD23F"), Color.parseColor("#EE9B00"), Color.parseColor("#FFF5CC"), Color.parseColor("#FF7B00"), Color.parseColor("#241B18")),
-    CORGI("Cream & Tan", Color.parseColor("#E89B4E"), Color.parseColor("#B56522"), Color.parseColor("#FFFDF7"), Color.parseColor("#FF8FA3"), Color.parseColor("#241B18")),
-    RED_FOX("Autumn Fox", Color.parseColor("#E76F2E"), Color.parseColor("#44271C"), Color.parseColor("#FFF9F2"), Color.parseColor("#FF9E9E"), Color.parseColor("#231915")),
-    RED_PANDA("Red Panda", Color.parseColor("#C85528"), Color.parseColor("#3A241E"), Color.parseColor("#F7EDE2"), Color.parseColor("#FF9EB5"), Color.parseColor("#1F1715"))
+    GINGER("Ginger Tabby", Color.parseColor("#F59E42"), Color.parseColor("#C86418"), Color.parseColor("#FFF0DC"), Color.parseColor("#FF85A1"), Color.parseColor("#241B18")),
+    TUXEDO("Tuxedo", Color.parseColor("#2B2E3A"), Color.parseColor("#161820"), Color.parseColor("#F8F9FC"), Color.parseColor("#FF85A1"), Color.parseColor("#4ADE80")),
+    CALICO("Calico", Color.parseColor("#FFFDF9"), Color.parseColor("#EF8332"), Color.parseColor("#2B2730"), Color.parseColor("#FF9EB5"), Color.parseColor("#2E221D")),
+    VOID("Midnight Void", Color.parseColor("#20202C"), Color.parseColor("#12121A"), Color.parseColor("#323244"), Color.parseColor("#C084FC"), Color.parseColor("#FBBF24")),
+    SNOW("Snow Pearl", Color.parseColor("#F6F8FD"), Color.parseColor("#D8DFEE"), Color.parseColor("#FFFFFF"), Color.parseColor("#FF99C8"), Color.parseColor("#38BDF8")),
+    SIAMESE("Siamese", Color.parseColor("#F2E4D0"), Color.parseColor("#5C3D2E"), Color.parseColor("#FCF6EC"), Color.parseColor("#DF9A92"), Color.parseColor("#3B82F6")),
+    SAKURA("Sakura Mochi", Color.parseColor("#FFB3D1"), Color.parseColor("#E36D9E"), Color.parseColor("#FFF2F7"), Color.parseColor("#FF4D79"), Color.parseColor("#4A1E3D")),
+    CYBER("Jade Mint", Color.parseColor("#3CE6B8"), Color.parseColor("#139E7C"), Color.parseColor("#ECFFF9"), Color.parseColor("#FF6B9D"), Color.parseColor("#102420")),
+    GOLDEN("Sunny Gold", Color.parseColor("#FFD24C"), Color.parseColor("#E59300"), Color.parseColor("#FFF7D6"), Color.parseColor("#FF7700"), Color.parseColor("#241B18")),
+    CORGI("Shiba Cream", Color.parseColor("#E89B4E"), Color.parseColor("#B56522"), Color.parseColor("#FFFDF7"), Color.parseColor("#FF85A1"), Color.parseColor("#241B18")),
+    RED_FOX("Autumn Fox", Color.parseColor("#EA6D2B"), Color.parseColor("#402318"), Color.parseColor("#FFF9F2"), Color.parseColor("#FF8FA3"), Color.parseColor("#221713")),
+    RED_PANDA("Crimson Panda", Color.parseColor("#C95127"), Color.parseColor("#35201B"), Color.parseColor("#FAF0E6"), Color.parseColor("#FF99B4"), Color.parseColor("#1E1614")),
+    CAPY("Warm Cocoa", Color.parseColor("#9C7454"), Color.parseColor("#6E4E35"), Color.parseColor("#C9A382"), Color.parseColor("#FF9B71"), Color.parseColor("#221814"))
+}
+
+enum class PetAccessory(val label: String) {
+    BELL_COLLAR("Bell Collar"),
+    SCARF("Cozy Scarf"),
+    SAKURA("Sakura Clip"),
+    CROWN("Mini Crown"),
+    SHADES("Cool Shades"),
+    NONE("No Accessory")
 }
 
 enum class ToyType(val label: String, val isSnack: Boolean) {
+    LASER("Laser Dot", false),
     YARN("Yarn Ball", false),
     FISH("Taiyaki Fish", true),
-    BONE("Pixel Bone", true),
+    BONE("Treat Bone", true),
     CARROT("Carrot", true),
-    BERRY("Strawberry", true)
+    BERRY("Strawberry", true),
+    YUZU("Yuzu Orange", true)
 }
 
 data class PetSlot(
     val id: Int,
     val animal: AnimalType,
-    val variant: PetVariant
+    val variant: PetVariant,
+    val accessory: PetAccessory = PetAccessory.BELL_COLLAR
 )
 
 data class PetSettings(
-    val squad: List<PetSlot> = listOf(PetSlot(1, AnimalType.CAT, PetVariant.GINGER)),
-    val sizeDp: Int = 96,
+    val uiTheme: UiTheme = UiTheme.VANTABLACK,
+    val squad: List<PetSlot> = listOf(PetSlot(1, AnimalType.CAT, PetVariant.GINGER, PetAccessory.BELL_COLLAR)),
+    val sizeDp: Int = 104,
     val taskbarOffsetDp: Int = 0,
     val allowClimbing: Boolean = true,
     val allowBoxJumping: Boolean = true,
@@ -76,7 +111,8 @@ object BoxRadar {
 }
 
 object PetPrefs {
-    private const val PREFS_NAME = "pixel_pets_prefs"
+    private const val PREFS_NAME = "ryoku_pets_prefs"
+    private const val KEY_THEME = "ui_theme"
     private const val KEY_SQUAD = "squad_json"
     private const val KEY_SIZE_DP = "size_dp"
     private const val KEY_OFFSET_DP = "offset_dp"
@@ -86,6 +122,7 @@ object PetPrefs {
 
     fun load(context: Context): PetSettings {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val theme = UiTheme.entries.firstOrNull { it.name == prefs.getString(KEY_THEME, UiTheme.VANTABLACK.name) } ?: UiTheme.VANTABLACK
         val squad = mutableListOf<PetSlot>()
         val rawJson = prefs.getString(KEY_SQUAD, null)
         if (!rawJson.isNullOrBlank()) {
@@ -95,17 +132,19 @@ object PetPrefs {
                     val obj = arr.getJSONObject(i)
                     val animal = AnimalType.entries.firstOrNull { it.name == obj.optString("animal") } ?: AnimalType.CAT
                     val variant = PetVariant.entries.firstOrNull { it.name == obj.optString("variant") } ?: animal.defaultVariant
-                    squad.add(PetSlot(obj.optInt("id", i + 1), animal, variant))
+                    val acc = PetAccessory.entries.firstOrNull { it.name == obj.optString("acc") } ?: PetAccessory.BELL_COLLAR
+                    squad.add(PetSlot(obj.optInt("id", i + 1), animal, variant, acc))
                 }
             } catch (_: Exception) {
             }
         }
         if (squad.isEmpty()) {
-            squad.add(PetSlot(1, AnimalType.CAT, PetVariant.GINGER))
+            squad.add(PetSlot(1, AnimalType.CAT, PetVariant.GINGER, PetAccessory.BELL_COLLAR))
         }
         return PetSettings(
-            squad = squad.take(4),
-            sizeDp = prefs.getInt(KEY_SIZE_DP, 96).coerceIn(64, 152),
+            uiTheme = theme,
+            squad = squad.take(5),
+            sizeDp = prefs.getInt(KEY_SIZE_DP, 104).coerceIn(68, 164),
             taskbarOffsetDp = prefs.getInt(KEY_OFFSET_DP, 0).coerceIn(0, 140),
             allowClimbing = prefs.getBoolean(KEY_CLIMBING, true),
             allowBoxJumping = prefs.getBoolean(KEY_BOX_JUMP, true),
@@ -115,16 +154,18 @@ object PetPrefs {
 
     fun save(context: Context, settings: PetSettings) {
         val arr = JSONArray()
-        settings.squad.take(4).forEachIndexed { idx, slot ->
+        settings.squad.take(5).forEachIndexed { idx, slot ->
             arr.put(
                 JSONObject()
                     .put("id", if (slot.id > 0) slot.id else idx + 1)
                     .put("animal", slot.animal.name)
                     .put("variant", slot.variant.name)
+                    .put("acc", slot.accessory.name)
             )
         }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
+            .putString(KEY_THEME, settings.uiTheme.name)
             .putString(KEY_SQUAD, arr.toString())
             .putInt(KEY_SIZE_DP, settings.sizeDp)
             .putInt(KEY_OFFSET_DP, settings.taskbarOffsetDp)

@@ -38,18 +38,18 @@ data class Particle(
     var vy: Float,
     var life: Float,
     val maxLife: Float,
-    val kind: Int // 0=heart, 1=star, 2=zzz
+    val kind: Int
 )
 
-class PixelPetView(
+class DesktopPetView(
     context: Context,
     val slot: PetSlot,
-    private val onTap: (PixelPetView) -> Unit,
-    private val onDoubleTap: (PixelPetView) -> Unit,
-    private val onSecondaryAction: (PixelPetView) -> Unit,
-    private val onDragStart: (PixelPetView) -> Unit,
-    private val onDragMove: (PixelPetView, Float, Float) -> Unit,
-    private val onDragEnd: (PixelPetView, Float, Float) -> Unit
+    private val onTap: (DesktopPetView) -> Unit,
+    private val onDoubleTap: (DesktopPetView) -> Unit,
+    private val onSecondaryAction: (DesktopPetView) -> Unit,
+    private val onDragStart: (DesktopPetView) -> Unit,
+    private val onDragMove: (DesktopPetView, Float, Float) -> Unit,
+    private val onDragEnd: (DesktopPetView, Float, Float) -> Unit
 ) : View(context) {
 
     var posX = 180f + Random.nextFloat() * 240f
@@ -60,9 +60,12 @@ class PixelPetView(
     var state = PetState.FALLING
     var stateTimer = 0f
     var animTime = Random.nextFloat() * 4f
+    var blinkTimer = 2.5f
     var happyTimer = 0f
     var spinDeg = 0f
     var cursorHovered = false
+    var lookX = 0f
+    var lookY = 0f
     var greetCooldown = 0f
     var standingBox: PlatformRect? = null
 
@@ -85,7 +88,7 @@ class PixelPetView(
     private var lastTapMs = 0L
 
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(55, 0, 0, 0)
+        color = Color.argb(52, 0, 0, 0)
     }
     private val shadowRect = RectF()
 
@@ -101,17 +104,21 @@ class PixelPetView(
         isFocusable = false
         setOnGenericMotionListener { _, event ->
             when (event.actionMasked) {
-                MotionEvent.ACTION_HOVER_ENTER -> {
+                MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
                     cursorHovered = true
-                    if (Random.nextFloat() < 0.55f) spawnParticle(0)
-                    true
-                }
-                MotionEvent.ACTION_HOVER_MOVE -> {
-                    cursorHovered = true
+                    val nx = ((event.x / max(1, width)) - 0.5f) * 2f
+                    val ny = ((event.y / max(1, height)) - 0.45f) * 2f
+                    lookX = (if (facingRight) nx else -nx).coerceIn(-1f, 1f)
+                    lookY = ny.coerceIn(-1f, 1f)
+                    if (event.actionMasked == MotionEvent.ACTION_HOVER_ENTER && Random.nextFloat() < 0.5f) {
+                        spawnParticle(0)
+                    }
                     true
                 }
                 MotionEvent.ACTION_HOVER_EXIT -> {
                     cursorHovered = false
+                    lookX = 0f
+                    lookY = 0f
                     true
                 }
                 else -> false
@@ -122,10 +129,10 @@ class PixelPetView(
     fun spawnParticle(kind: Int) {
         particles.add(
             Particle(
-                x = 0.5f + (Random.nextFloat() - 0.5f) * 0.35f,
+                x = 0.5f + (Random.nextFloat() - 0.5f) * 0.32f,
                 y = 0.25f,
                 vx = (Random.nextFloat() - 0.5f) * 0.16f,
-                vy = -0.24f - Random.nextFloat() * 0.16f,
+                vy = -0.25f - Random.nextFloat() * 0.15f,
                 life = 0f,
                 maxLife = if (kind == 2) 1.5f else 1.0f,
                 kind = kind
@@ -212,9 +219,8 @@ class PixelPetView(
         val size = min(width, height).toFloat()
         if (size <= 0f) return
 
-        // Ground shadow when on floor/box
         if (state == PetState.WALK_FLOOR || state == PetState.SIT || state == PetState.SLEEP || state == PetState.DANCE) {
-            shadowRect.set(size * 0.22f, size * 0.87f, size * 0.78f, size * 0.94f)
+            shadowRect.set(size * 0.22f, size * 0.87f, size * 0.78f, size * 0.93f)
             canvas.drawOval(shadowRect, shadowPaint)
         }
 
@@ -223,13 +229,9 @@ class PixelPetView(
             state == PetState.SLEEP -> PetPose.SLEEP
             state == PetState.SIT -> PetPose.SIT
             state == PetState.FALLING || state == PetState.DRAGGED -> PetPose.JUMP
-            state == PetState.CLIMB_LEFT || state == PetState.CLIMB_RIGHT -> {
-                if ((animTime * 6f).toInt() % 2 == 0) PetPose.CLIMB_1 else PetPose.CLIMB_2
-            }
-            state == PetState.ZOOMIES || state == PetState.DANCE -> {
-                if ((animTime * 11f).toInt() % 2 == 0) PetPose.WALK_1 else PetPose.WALK_2
-            }
-            else -> if ((animTime * 6.5f).toInt() % 2 == 0) PetPose.WALK_1 else PetPose.WALK_2
+            state == PetState.CLIMB_LEFT || state == PetState.CLIMB_RIGHT -> PetPose.CLIMB
+            state == PetState.DANCE -> PetPose.DANCE
+            else -> PetPose.WALK
         }
 
         val rot = when (state) {
@@ -241,26 +243,31 @@ class PixelPetView(
             else -> 0f
         }
 
-        PixelSpriteRenderer.drawPet(
+        HdPetRenderer.drawPet(
             canvas = canvas,
             animal = slot.animal,
             variant = slot.variant,
+            accessory = slot.accessory,
             pose = pose,
             sizePx = size,
             facingRight = if (state == PetState.CLIMB_LEFT || state == PetState.CLIMB_RIGHT) true else facingRight,
+            animTime = animTime,
+            lookX = lookX,
+            lookY = lookY,
+            isBlinking = blinkTimer <= 0f,
             rotationDeg = rot,
             flipVertical = (state == PetState.WALK_CEILING)
         )
 
-        val px = max(2f, size / 34f)
+        val unit = size / 18f
         for (p in particles) {
             val alpha = ((1f - p.life / p.maxLife) * 255).toInt().coerceIn(0, 255)
             val x = p.x * width
             val y = p.y * height
             when (p.kind) {
-                0 -> PixelSpriteRenderer.drawPixelHeart(canvas, x, y, px, alpha)
-                1 -> PixelSpriteRenderer.drawPixelStar(canvas, x, y, px, alpha)
-                else -> PixelSpriteRenderer.drawPixelZzz(canvas, x, y, px, alpha)
+                0 -> HdPetRenderer.drawHeart(canvas, x, y, unit * 0.9f, alpha)
+                1 -> HdPetRenderer.drawStar(canvas, x, y, unit * 0.9f, alpha)
+                else -> HdPetRenderer.drawZzz(canvas, x, y, unit * 0.9f, alpha)
             }
         }
     }

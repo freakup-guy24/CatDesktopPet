@@ -8,7 +8,8 @@
 
     <application
         android:allowBackup="true"
-        android:icon="@drawable/ic_cat"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault.DayNight">
@@ -36,7 +37,7 @@
         <service
             android:name=".BoxAwarenessService"
             android:exported="true"
-            android:label="Pixel Pet Box Awareness"
+            android:label="Ryoku Pet Box Awareness"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />

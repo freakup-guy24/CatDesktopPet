@@ -11,8 +11,8 @@ android {
         applicationId = "com.offline.catpet"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "26.0.1"
+        versionCode = 3
+        versionName = "26.0.3"
     }
 
     buildTypes {
