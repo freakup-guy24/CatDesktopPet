@@ -1,3 +1,248 @@
+#!/usr/bin/env bash
+set -e
+
+mkdir -p .github/workflows app/src/main/res/drawable app/src/main/java/com/offline/catpet
+
+cat << 'EOF' > settings.gradle.kts
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "CatDesktopPet"
+include(":app")
+EOF
+
+cat << 'EOF' > build.gradle.kts
+plugins {
+    id("com.android.application") version "8.9.1" apply false
+    id("org.jetbrains.kotlin.android") version "2.1.10" apply false
+}
+EOF
+
+cat << 'EOF' > gradle.properties
+org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+android.useAndroidX=true
+kotlin.code.style=official
+EOF
+
+cat << 'EOF' > app/build.gradle.kts
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "com.offline.catpet"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.offline.catpet"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.15.0")
+}
+EOF
+
+cat << 'EOF' > app/src/main/AndroidManifest.xml
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@drawable/ic_cat"
+        android:label="Cat Desktop Pet"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.DeviceDefault.DayNight">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:resizeableActivity="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".CatPetService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="desktop_overlay_pet" />
+        </service>
+    </application>
+</manifest>
+EOF
+
+cat << 'EOF' > app/src/main/res/drawable/ic_cat.xml
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#2A2438"
+        android:pathData="M0,0h108v108h-108z" />
+    <path
+        android:fillColor="#F59E42"
+        android:pathData="M28,44 L34,22 L48,36 L60,36 L74,22 L80,44 C84,54 84,74 72,82 C62,88 46,88 36,82 C24,74 24,54 28,44 Z" />
+    <path
+        android:fillColor="#222222"
+        android:pathData="M43,58 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 M57,58 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+    <path
+        android:fillColor="#FF8FA3"
+        android:pathData="M51,66 L57,66 L54,70 Z" />
+</vector>
+EOF
+
+cat << 'EOF' > app/src/main/java/com/offline/catpet/CatConfig.kt
+package com.offline.catpet
+
+import android.content.Context
+import android.graphics.Color
+
+enum class CatCoat(
+    val displayName: String,
+    val primaryColor: Int,
+    val secondaryColor: Int,
+    val bellyColor: Int,
+    val earInnerColor: Int,
+    val eyeColor: Int,
+    val stripeColor: Int
+) {
+    GINGER(
+        "Ginger Tabby",
+        Color.parseColor("#F59E42"),
+        Color.parseColor("#D97724"),
+        Color.parseColor("#FFE4C4"),
+        Color.parseColor("#FFB5C2"),
+        Color.parseColor("#2B2118"),
+        Color.parseColor("#C86418")
+    ),
+    TUXEDO(
+        "Tuxedo",
+        Color.parseColor("#2A2D34"),
+        Color.parseColor("#181A1F"),
+        Color.parseColor("#F7F7F7"),
+        Color.parseColor("#F4A4B8"),
+        Color.parseColor("#6EEB83"),
+        Color.parseColor("#181A1F")
+    ),
+    CALICO(
+        "Calico",
+        Color.parseColor("#FFFDF9"),
+        Color.parseColor("#F28C38"),
+        Color.parseColor("#FFFDF9"),
+        Color.parseColor("#FFAEC0"),
+        Color.parseColor("#3B2B20"),
+        Color.parseColor("#383434")
+    ),
+    VOID(
+        "Void Black",
+        Color.parseColor("#1E1E26"),
+        Color.parseColor("#121218"),
+        Color.parseColor("#2C2C38"),
+        Color.parseColor("#8E6E82"),
+        Color.parseColor("#FFD166"),
+        Color.parseColor("#121218")
+    ),
+    SNOW(
+        "Snow White",
+        Color.parseColor("#F7F8FC"),
+        Color.parseColor("#E3E6F0"),
+        Color.parseColor("#FFFFFF"),
+        Color.parseColor("#FFADC6"),
+        Color.parseColor("#5BC0EB"),
+        Color.parseColor("#E3E6F0")
+    ),
+    SIAMESE(
+        "Siamese",
+        Color.parseColor("#F3E5D0"),
+        Color.parseColor("#5C4033"),
+        Color.parseColor("#FAF2E6"),
+        Color.parseColor("#D9A79C"),
+        Color.parseColor("#4DA6FF"),
+        Color.parseColor("#5C4033")
+    )
+}
+
+data class CatSettings(
+    val coat: CatCoat = CatCoat.GINGER,
+    val sizeDp: Int = 104,
+    val allowClimbing: Boolean = true,
+    val taskbarOffsetDp: Int = 0
+)
+
+object CatPrefs {
+    private const val PREFS_NAME = "cat_pet_prefs"
+    private const val KEY_COAT = "coat"
+    private const val KEY_SIZE_DP = "size_dp"
+    private const val KEY_CLIMBING = "climbing"
+    private const val KEY_OFFSET_DP = "offset_dp"
+
+    fun load(context: Context): CatSettings {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val coatName = prefs.getString(KEY_COAT, CatCoat.GINGER.name) ?: CatCoat.GINGER.name
+        val coat = CatCoat.entries.firstOrNull { it.name == coatName } ?: CatCoat.GINGER
+        return CatSettings(
+            coat = coat,
+            sizeDp = prefs.getInt(KEY_SIZE_DP, 104).coerceIn(72, 160),
+            allowClimbing = prefs.getBoolean(KEY_CLIMBING, true),
+            taskbarOffsetDp = prefs.getInt(KEY_OFFSET_DP, 0).coerceIn(0, 120)
+        )
+    }
+
+    fun save(context: Context, settings: CatSettings) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_COAT, settings.coat.name)
+            .putInt(KEY_SIZE_DP, settings.sizeDp)
+            .putBoolean(KEY_CLIMBING, settings.allowClimbing)
+            .putInt(KEY_OFFSET_DP, settings.taskbarOffsetDp)
+            .apply()
+    }
+}
+EOF
+
+cat << 'EOF' > app/src/main/java/com/offline/catpet/CatOverlayView.kt
 package com.offline.catpet
 
 import android.annotation.SuppressLint
@@ -858,3 +1103,485 @@ class CatOverlayView(
         }
     }
 }
+EOF
+
+cat << 'EOF' > app/src/main/java/com/offline/catpet/CatPetService.kt
+package com.offline.catpet
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.IBinder
+import android.provider.Settings
+import android.util.DisplayMetrics
+import android.view.Gravity
+import android.view.WindowInsets
+import android.view.WindowManager
+import androidx.core.app.NotificationCompat
+import kotlin.math.roundToInt
+
+class CatPetService : Service() {
+
+    companion object {
+        const val ACTION_START = "com.offline.catpet.START"
+        const val ACTION_STOP = "com.offline.catpet.STOP"
+        const val ACTION_RELOAD = "com.offline.catpet.RELOAD"
+        private const val CHANNEL_ID = "cat_pet_channel"
+        private const val NOTIFICATION_ID = 1042
+
+        @Volatile
+        var isRunning: Boolean = false
+            private set
+    }
+
+    private lateinit var windowManager: WindowManager
+    private var catView: CatOverlayView? = null
+    private var layoutParams: WindowManager.LayoutParams? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_RELOAD -> {
+                applySettings()
+                return START_STICKY
+            }
+            else -> {
+                if (!Settings.canDrawOverlays(this)) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                startForegroundWithNotification()
+                ensureOverlayShown()
+                applySettings()
+                isRunning = true
+                return START_STICKY
+            }
+        }
+    }
+
+    private fun startForegroundWithNotification() {
+        val nm = getSystemService(NotificationManager::class.java)
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "Desktop Cat Pet",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "Keeps your offline cat pet active on the desktop"
+        }
+        nm.createNotificationChannel(channel)
+
+        val openIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val stopIntent = PendingIntent.getService(
+            this,
+            1,
+            Intent(this, CatPetService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_cat)
+            .setContentTitle("Cat Desktop Pet is active")
+            .setContentText("Hover, click, drag, or right-click your cat!")
+            .setContentIntent(openIntent)
+            .addAction(0, "Stop Pet", stopIntent)
+            .setOngoing(true)
+            .build()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun ensureOverlayShown() {
+        if (catView != null) return
+
+        val settings = CatPrefs.load(this)
+        val sizePx = dpToPx(settings.sizeDp)
+
+        val params = WindowManager.LayoutParams(
+            sizePx,
+            sizePx,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = 220
+            y = 180
+        }
+
+        val view = CatOverlayView(this) { newX, newY ->
+            val lp = layoutParams ?: return@CatOverlayView
+            val attachedView = catView ?: return@CatOverlayView
+            if (lp.x != newX || lp.y != newY) {
+                lp.x = newX
+                lp.y = newY
+                if (attachedView.isAttachedToWindow) {
+                    windowManager.updateViewLayout(attachedView, lp)
+                }
+            }
+        }
+
+        catView = view
+        layoutParams = params
+        windowManager.addView(view, params)
+        updatePlayBounds(view, sizePx, settings.taskbarOffsetDp)
+        view.startLoop()
+    }
+
+    private fun applySettings() {
+        val view = catView ?: return
+        val lp = layoutParams ?: return
+        val settings = CatPrefs.load(this)
+        val sizePx = dpToPx(settings.sizeDp)
+
+        if (lp.width != sizePx || lp.height != sizePx) {
+            lp.width = sizePx
+            lp.height = sizePx
+            if (view.isAttachedToWindow) {
+                windowManager.updateViewLayout(view, lp)
+            }
+        }
+        view.updateSettings(settings)
+        updatePlayBounds(view, sizePx, settings.taskbarOffsetDp)
+    }
+
+    private fun updatePlayBounds(view: CatOverlayView, sizePx: Int, extraBottomDp: Int) {
+        val extraBottomPx = dpToPx(extraBottomDp)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val metrics = windowManager.maximumWindowMetrics
+            val bounds = metrics.bounds
+            val insets = metrics.windowInsets.getInsetsIgnoringVisibility(
+                WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+            )
+            view.updateBounds(
+                left = insets.left,
+                top = insets.top,
+                right = bounds.width() - insets.right,
+                bottom = bounds.height() - insets.bottom - extraBottomPx,
+                viewSizePx = sizePx
+            )
+        } else {
+            val dm = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.getRealMetrics(dm)
+            view.updateBounds(
+                left = 0,
+                top = dpToPx(24),
+                right = dm.widthPixels,
+                bottom = dm.heightPixels - extraBottomPx,
+                viewSizePx = sizePx
+            )
+        }
+    }
+
+    private fun dpToPx(dp: Int): Int =
+        (dp * resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
+
+    override fun onDestroy() {
+        isRunning = false
+        catView?.let { v ->
+            v.stopLoop()
+            if (v.isAttachedToWindow) {
+                windowManager.removeViewImmediate(v)
+            }
+        }
+        catView = null
+        layoutParams = null
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+}
+EOF
+
+cat << 'EOF' > app/src/main/java/com/offline/catpet/MainActivity.kt
+package com.offline.catpet
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.view.Gravity
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.Spinner
+import android.widget.Switch
+import android.widget.TextView
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+
+class MainActivity : Activity() {
+
+    private lateinit var statusText: TextView
+    private lateinit var toggleBtn: Button
+    private lateinit var permBtn: Button
+    private lateinit var settings: CatSettings
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        settings = CatPrefs.load(this)
+        setContentView(buildUi())
+        refreshButtons()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshButtons()
+    }
+
+    private fun buildUi(): ScrollView {
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val scroll = ScrollView(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, pad)
+        }
+        scroll.addView(root)
+
+        val title = TextView(this).apply {
+            text = "Cat Desktop Pet (Offline)"
+            textSize = 22f
+            setPadding(0, 0, 0, pad / 2)
+        }
+        root.addView(title)
+
+        val subtitle = TextView(this).apply {
+            text = "Mouse Hover: Eyes follow cursor\nLeft Click / Tap: Pet (hearts)\nDouble Click: Zoomies!\nClick & Drag: Pick up & toss\nRight Click: Sit / Sleep / Walk"
+            textSize = 14f
+            setPadding(0, 0, 0, pad)
+        }
+        root.addView(subtitle)
+
+        statusText = TextView(this).apply {
+            textSize = 15f
+            setPadding(0, 0, 0, pad / 2)
+        }
+        root.addView(statusText)
+
+        permBtn = Button(this).apply {
+            text = "1. Grant 'Display over other apps'"
+            setOnClickListener {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+                startActivity(intent)
+            }
+        }
+        root.addView(permBtn)
+
+        toggleBtn = Button(this).apply {
+            setOnClickListener {
+                if (CatPetService.isRunning) {
+                    startService(Intent(this@MainActivity, CatPetService::class.java).setAction(CatPetService.ACTION_STOP))
+                    toggleBtn.postDelayed({ refreshButtons() }, 200)
+                } else {
+                    startCatService()
+                }
+            }
+        }
+        root.addView(toggleBtn)
+
+        root.addView(TextView(this).apply {
+            text = "Cat Coat Style"
+            textSize = 16f
+            setPadding(0, pad, 0, 8)
+        })
+
+        val coats = CatCoat.entries
+        val coatSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                coats.map { it.displayName }
+            )
+            setSelection(coats.indexOf(settings.coat).coerceAtLeast(0))
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, pos: Int, id: Long) {
+                    if (settings.coat != coats[pos]) {
+                        settings = settings.copy(coat = coats[pos])
+                        saveAndReload()
+                    }
+                }
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+            }
+        }
+        root.addView(coatSpinner)
+
+        val sizeLabel = TextView(this).apply {
+            text = "Cat Size: ${settings.sizeDp}dp"
+            textSize = 16f
+            setPadding(0, pad, 0, 6)
+        }
+        root.addView(sizeLabel)
+
+        val sizeSeek = SeekBar(this).apply {
+            max = 88
+            progress = settings.sizeDp - 72
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                    val dp = 72 + p
+                    sizeLabel.text = "Cat Size: ${dp}dp"
+                    if (fromUser) {
+                        settings = settings.copy(sizeDp = dp)
+                        saveAndReload()
+                    }
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) {}
+                override fun onStopTrackingTouch(sb: SeekBar?) {}
+            })
+        }
+        root.addView(sizeSeek)
+
+        val offsetLabel = TextView(this).apply {
+            text = "Bottom Taskbar Floor Offset: ${settings.taskbarOffsetDp}dp"
+            textSize = 16f
+            setPadding(0, pad, 0, 6)
+        }
+        root.addView(offsetLabel)
+
+        val offsetSeek = SeekBar(this).apply {
+            max = 100
+            progress = settings.taskbarOffsetDp
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                    offsetLabel.text = "Bottom Taskbar Floor Offset: ${p}dp"
+                    if (fromUser) {
+                        settings = settings.copy(taskbarOffsetDp = p)
+                        saveAndReload()
+                    }
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) {}
+                override fun onStopTrackingTouch(sb: SeekBar?) {}
+            })
+        }
+        root.addView(offsetSeek)
+
+        val climbSwitch = Switch(this).apply {
+            text = "Allow Side & Top Screen Climbing"
+            textSize = 16f
+            isChecked = settings.allowClimbing
+            setPadding(0, pad, 0, pad)
+            gravity = Gravity.CENTER_VERTICAL
+            setOnCheckedChangeListener { _, checked ->
+                settings = settings.copy(allowClimbing = checked)
+                saveAndReload()
+            }
+        }
+        root.addView(climbSwitch)
+
+        return scroll
+    }
+
+    private fun saveAndReload() {
+        CatPrefs.save(this, settings)
+        if (CatPetService.isRunning) {
+            startService(Intent(this, CatPetService::class.java).setAction(CatPetService.ACTION_RELOAD))
+        }
+    }
+
+    private fun startCatService() {
+        if (!Settings.canDrawOverlays(this)) {
+            refreshButtons()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
+        }
+        val intent = Intent(this, CatPetService::class.java).setAction(CatPetService.ACTION_START)
+        startForegroundService(intent)
+        toggleBtn.postDelayed({ refreshButtons() }, 250)
+    }
+
+    private fun refreshButtons() {
+        val hasOverlay = Settings.canDrawOverlays(this)
+        permBtn.visibility = if (hasOverlay) android.view.View.GONE else android.view.View.VISIBLE
+        toggleBtn.isEnabled = hasOverlay
+        if (!hasOverlay) {
+            statusText.text = "Status: Overlay permission required"
+            statusText.setTextColor(Color.parseColor("#E06C75"))
+            toggleBtn.text = "Spawn Cat on Desktop"
+        } else if (CatPetService.isRunning) {
+            statusText.text = "Status: Cat is roaming your desktop!"
+            statusText.setTextColor(Color.parseColor("#98C379"))
+            toggleBtn.text = "Hide / Stop Cat"
+        } else {
+            statusText.text = "Status: Ready"
+            statusText.setTextColor(Color.GRAY)
+            toggleBtn.text = "Spawn Cat on Desktop"
+        }
+    }
+}
+EOF
+
+cat << 'EOF' > .github/workflows/build-apk.yml
+name: Build Cat Desktop Pet APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CatDesktopPet-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+EOF
+
+rm -f setup.sh
+git add .
+git -c user.name="freakup-guy24" -c user.email="freakup-guy24@users.noreply.github.com" commit -m "Add Cat Desktop Pet app" || true
+git push
+echo "ALL DONE! Go to your GitHub Actions tab now!"

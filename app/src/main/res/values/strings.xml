@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Pixel Desktop Pets</string>
+    <string name="accessibility_desc">Lets Pixel Desktop Pets detect the edges of open app windows and chat boxes so pets can jump onto and over them. 100% offline; no text or passwords are read.</string>
+</resources>
