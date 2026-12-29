@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -22,6 +23,9 @@ enum class PetState {
     WALK_FLOOR,
     SIT,
     SLEEP,
+    YAWN,
+    GROOM,
+    WAVE,
     CLIMB_LEFT,
     CLIMB_RIGHT,
     WALK_CEILING,
@@ -43,7 +47,7 @@ data class Particle(
 
 class DesktopPetView(
     context: Context,
-    val slot: PetSlot,
+    var slot: PetSlot,
     private val onTap: (DesktopPetView) -> Unit,
     private val onDoubleTap: (DesktopPetView) -> Unit,
     private val onSecondaryAction: (DesktopPetView) -> Unit,
@@ -52,8 +56,13 @@ class DesktopPetView(
     private val onDragEnd: (DesktopPetView, Float, Float) -> Unit
 ) : View(context) {
 
-    var posX = 180f + Random.nextFloat() * 240f
-    var posY = 180f
+    var renderStyle = RenderStyle.HD_SMOOTH
+    var showNameplate = false
+    var insideHouse = false
+    var goingHome = false
+
+    var posX = 240f
+    var posY = 240f
     var vx = 110f
     var vy = 0f
     var facingRight = true
@@ -87,10 +96,20 @@ class DesktopPetView(
     private var downTimeMs = 0L
     private var lastTapMs = 0L
 
-    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(52, 0, 0, 0)
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(52, 0, 0, 0) }
+    private val plateBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(210, 16, 16, 24) }
+    private val plateBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2f
+        color = Color.argb(110, 255, 255, 255)
+    }
+    private val plateTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.MONOSPACE
     }
     private val shadowRect = RectF()
+    private val plateRect = RectF()
 
     private val longPressRunnable = Runnable {
         if (isTouching && !isDragging) {
@@ -110,7 +129,7 @@ class DesktopPetView(
                     val ny = ((event.y / max(1, height)) - 0.45f) * 2f
                     lookX = (if (facingRight) nx else -nx).coerceIn(-1f, 1f)
                     lookY = ny.coerceIn(-1f, 1f)
-                    if (event.actionMasked == MotionEvent.ACTION_HOVER_ENTER && Random.nextFloat() < 0.5f) {
+                    if (event.actionMasked == MotionEvent.ACTION_HOVER_ENTER && Random.nextFloat() < 0.45f) {
                         spawnParticle(0)
                     }
                     true
@@ -216,10 +235,13 @@ class DesktopPetView(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        if (insideHouse) return
         val size = min(width, height).toFloat()
         if (size <= 0f) return
 
-        if (state == PetState.WALK_FLOOR || state == PetState.SIT || state == PetState.SLEEP || state == PetState.DANCE) {
+        if (state == PetState.WALK_FLOOR || state == PetState.SIT || state == PetState.SLEEP ||
+            state == PetState.YAWN || state == PetState.GROOM || state == PetState.WAVE || state == PetState.DANCE
+        ) {
             shadowRect.set(size * 0.22f, size * 0.87f, size * 0.78f, size * 0.93f)
             canvas.drawOval(shadowRect, shadowPaint)
         }
@@ -228,6 +250,9 @@ class DesktopPetView(
             happyTimer > 0f && state != PetState.CLIMB_LEFT && state != PetState.CLIMB_RIGHT -> PetPose.HAPPY
             state == PetState.SLEEP -> PetPose.SLEEP
             state == PetState.SIT -> PetPose.SIT
+            state == PetState.YAWN -> PetPose.YAWN
+            state == PetState.GROOM -> PetPose.GROOM
+            state == PetState.WAVE -> PetPose.WAVE
             state == PetState.FALLING || state == PetState.DRAGGED -> PetPose.JUMP
             state == PetState.CLIMB_LEFT || state == PetState.CLIMB_RIGHT -> PetPose.CLIMB
             state == PetState.DANCE -> PetPose.DANCE
@@ -243,21 +268,51 @@ class DesktopPetView(
             else -> 0f
         }
 
-        HdPetRenderer.drawPet(
-            canvas = canvas,
-            animal = slot.animal,
-            variant = slot.variant,
-            accessory = slot.accessory,
-            pose = pose,
-            sizePx = size,
-            facingRight = if (state == PetState.CLIMB_LEFT || state == PetState.CLIMB_RIGHT) true else facingRight,
-            animTime = animTime,
-            lookX = lookX,
-            lookY = lookY,
-            isBlinking = blinkTimer <= 0f,
-            rotationDeg = rot,
-            flipVertical = (state == PetState.WALK_CEILING)
-        )
+        if (renderStyle == RenderStyle.PIXEL_RETRO) {
+            PixelPetRenderer.drawPet(
+                canvas = canvas,
+                animal = slot.animal,
+                variant = slot.variant,
+                outfit = slot.outfit,
+                headwear = slot.headwear,
+                pose = pose,
+                sizePx = size,
+                facingRight = if (state == PetState.CLIMB_LEFT || state == PetState.CLIMB_RIGHT) true else facingRight,
+                animTime = animTime,
+                rotationDeg = rot,
+                flipVertical = (state == PetState.WALK_CEILING)
+            )
+        } else {
+            HdPetRenderer.drawPet(
+                canvas = canvas,
+                animal = slot.animal,
+                variant = slot.variant,
+                outfit = slot.outfit,
+                headwear = slot.headwear,
+                pose = pose,
+                sizePx = size,
+                facingRight = if (state == PetState.CLIMB_LEFT || state == PetState.CLIMB_RIGHT) true else facingRight,
+                animTime = animTime,
+                lookX = lookX,
+                lookY = lookY,
+                isBlinking = blinkTimer <= 0f,
+                rotationDeg = rot,
+                flipVertical = (state == PetState.WALK_CEILING)
+            )
+        }
+
+        // Nameplate on hover or when toggled on
+        if ((cursorHovered || showNameplate) && slot.name.isNotBlank()) {
+            plateTextPaint.textSize = max(18f, size * 0.11f)
+            val tw = plateTextPaint.measureText(slot.name) + size * 0.16f
+            val th = plateTextPaint.textSize * 1.45f
+            val cx = size * 0.5f
+            val top = size * 0.03f
+            plateRect.set(cx - tw * 0.5f, top, cx + tw * 0.5f, top + th)
+            canvas.drawRoundRect(plateRect, th * 0.45f, th * 0.45f, plateBgPaint)
+            canvas.drawRoundRect(plateRect, th * 0.45f, th * 0.45f, plateBorderPaint)
+            canvas.drawText(slot.name, cx, top + th * 0.72f, plateTextPaint)
+        }
 
         val unit = size / 18f
         for (p in particles) {

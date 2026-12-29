@@ -11,8 +11,8 @@ android {
         applicationId = "com.offline.catpet"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "26.0.3"
+        versionCode = 4
+        versionName = "26.0.4"
     }
 
     splits {

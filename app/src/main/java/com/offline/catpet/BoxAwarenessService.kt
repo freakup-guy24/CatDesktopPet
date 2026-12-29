@@ -23,7 +23,7 @@ class BoxAwarenessService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val now = System.currentTimeMillis()
-        if (now - lastScanMs < 320L) return
+        if (now - lastScanMs < 350L) return
         lastScanMs = now
         scheduleScan()
     }
@@ -39,28 +39,32 @@ class BoxAwarenessService : AccessibilityService() {
                     Pair(r, w.root)
                 }
                 worker.execute {
-                    val density = resources.displayMetrics.density
                     val dm = resources.displayMetrics
-                    val minBoxW = (90 * density).toInt()
-                    val minBoxH = (26 * density).toInt()
+                    val density = dm.density
+                    val minBoxW = (96 * density).toInt()
+                    val minBoxH = (28 * density).toInt()
+                    val minTop = (56 * density).toInt()
+                    val maxBottom = dm.heightPixels - (52 * density).toInt()
                     val maxFullW = (dm.widthPixels * 0.94f).toInt()
-                    val maxFullH = (dm.heightPixels * 0.90f).toInt()
+                    val maxFullH = (dm.heightPixels * 0.88f).toInt()
 
                     val collected = ArrayList<PlatformRect>(24)
                     val tmpRect = Rect()
 
                     for ((winRect, rootNode) in windowSnapshot) {
-                        if (winRect.width() >= minBoxW && winRect.height() >= minBoxH) {
+                        if (winRect.top >= minTop && winRect.top <= maxBottom &&
+                            winRect.width() >= minBoxW && winRect.height() >= minBoxH
+                        ) {
                             if (winRect.width() < maxFullW || winRect.height() < maxFullH) {
                                 collected.add(PlatformRect(winRect.left, winRect.top, winRect.right, winRect.bottom, true))
                             }
                         }
                         if (rootNode != null) {
-                            scanNodes(rootNode, 0, tmpRect, minBoxW, minBoxH, maxFullW, maxFullH, collected)
+                            scanNodes(rootNode, 0, tmpRect, minBoxW, minBoxH, minTop, maxBottom, maxFullW, maxFullH, collected)
                         }
                     }
 
-                    BoxRadar.boxes = collected.distinctBy { "${it.left},${it.top},${it.right}" }.take(28)
+                    BoxRadar.boxes = collected.distinctBy { "${it.left},${it.top},${it.right}" }.take(26)
                 }
             } catch (_: Exception) {
             }
@@ -73,11 +77,13 @@ class BoxAwarenessService : AccessibilityService() {
         rect: Rect,
         minW: Int,
         minH: Int,
+        minTop: Int,
+        maxBottom: Int,
         maxFullW: Int,
         maxFullH: Int,
         out: MutableList<PlatformRect>
     ) {
-        if (depth > 5 || out.size >= 28) return
+        if (depth > 5 || out.size >= 26) return
         if (!node.isVisibleToUser) return
 
         node.getBoundsInScreen(rect)
@@ -92,14 +98,14 @@ class BoxAwarenessService : AccessibilityService() {
             cls.contains("CardView") ||
             (depth >= 2 && w < maxFullW && h in minH..(maxFullH / 2))
 
-        if (isChatOrBox && rect.top > 24 && (w < maxFullW || h < maxFullH / 2)) {
+        if (isChatOrBox && rect.top in minTop..maxBottom && (w < maxFullW || h < maxFullH / 2)) {
             out.add(PlatformRect(rect.left, rect.top, rect.right, rect.bottom, false))
         }
 
         val childCount = node.childCount.coerceAtMost(10)
         for (i in 0 until childCount) {
             val child = node.getChild(i) ?: continue
-            scanNodes(child, depth + 1, rect, minW, minH, maxFullW, maxFullH, out)
+            scanNodes(child, depth + 1, rect, minW, minH, minTop, maxBottom, maxFullW, maxFullH, out)
         }
     }
 

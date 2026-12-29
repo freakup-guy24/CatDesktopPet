@@ -16,12 +16,15 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.InputType
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -38,16 +41,27 @@ class MainActivity : Activity() {
 
     private lateinit var statusText: TextView
     private lateinit var topStatusDot: TextView
+    private lateinit var styleToggleBtn: Button
     private lateinit var boxStatusText: TextView
     private lateinit var toggleBtn: Button
     private lateinit var permBtn: Button
     private lateinit var squadContainer: LinearLayout
     private lateinit var previewView: PreviewStageView
+    private lateinit var nameInput: EditText
     private lateinit var settings: PetSettings
 
     private var selectedAnimal = AnimalType.CAT
     private var selectedVariant = PetVariant.GINGER
-    private var selectedAccessory = PetAccessory.BELL_COLLAR
+    private var selectedOutfit = PetOutfit.NONE
+    private var selectedHeadwear = PetHeadwear.BELL_COLLAR
+
+    private val pollHandler = Handler(Looper.getMainLooper())
+    private val pollRunnable = object : Runnable {
+        override fun run() {
+            refreshButtons()
+            pollHandler.postDelayed(this, 450L)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,13 +69,20 @@ class MainActivity : Activity() {
         val first = settings.squad.firstOrNull()
         selectedAnimal = first?.animal ?: AnimalType.CAT
         selectedVariant = first?.variant ?: PetVariant.GINGER
-        selectedAccessory = first?.accessory ?: PetAccessory.BELL_COLLAR
+        selectedOutfit = first?.outfit ?: PetOutfit.NONE
+        selectedHeadwear = first?.headwear ?: PetHeadwear.BELL_COLLAR
         rebuildScreen()
     }
 
     override fun onResume() {
         super.onResume()
         refreshButtons()
+        pollHandler.post(pollRunnable)
+    }
+
+    override fun onPause() {
+        pollHandler.removeCallbacks(pollRunnable)
+        super.onPause()
     }
 
     private fun rebuildScreen() {
@@ -93,27 +114,31 @@ class MainActivity : Activity() {
         setPadding(0, 0, 0, dp(6))
     }
 
-    private fun buildUi(): ScrollView {
+    private fun buildUi(): LinearLayout {
         val t = settings.uiTheme
         val isWide = resources.configuration.screenWidthDp >= 720
 
-        val scroll = ScrollView(this).apply {
-            setBackgroundColor(Color.parseColor(t.bgHex))
-        }
-        val root = LinearLayout(this).apply {
+        // Outer container keeps Top Bar pinned permanently at the top!
+        val outer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(16), dp(20), dp(28))
+            setBackgroundColor(Color.parseColor(t.bgHex))
+            isFocusableInTouchMode = true
         }
-        scroll.addView(root)
 
-        // Ryoku-style Top Bar
+        // PINNED Ryoku Top Bar
+        val topBarWrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(14), dp(20), dp(10))
+        }
+        outer.addView(topBarWrap)
+
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = lithicCard(t)
             setPadding(dp(14), dp(10), dp(14), dp(10))
         }
-        root.addView(topBar)
+        topBarWrap.addView(topBar)
 
         val brandCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -128,11 +153,33 @@ class MainActivity : Activity() {
             setTextColor(Color.parseColor(t.inkHex))
         })
         brandCol.addView(TextView(this).apply {
-            text = "v26.0.3  //  HD OFFLINE COMPANIONS"
+            text = "v26.0.4  //  12 SPECIES • HOUSE • CLOTHES"
             textSize = 11f
             typeface = Typeface.MONOSPACE
             setTextColor(Color.parseColor(t.mutedHex))
         })
+
+        // Live Render Style Switch (HD Smooth <-> Pixel 16-bit)
+        styleToggleBtn = Button(this).apply {
+            text = settings.renderStyle.label.uppercase()
+            textSize = 11f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.parseColor(t.inkHex))
+            background = pill(t.surfaceAltHex, t.borderHex, 99)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(30)).apply {
+                rightMargin = dp(8)
+            }
+            setPadding(dp(10), 0, dp(10), 0)
+            minWidth = 0; minimumWidth = 0
+            setOnClickListener {
+                val next = if (settings.renderStyle == RenderStyle.HD_SMOOTH) RenderStyle.PIXEL_RETRO else RenderStyle.HD_SMOOTH
+                settings = settings.copy(renderStyle = next)
+                styleToggleBtn.text = next.label.uppercase()
+                previewView.setStyle(next)
+                saveAndReload()
+            }
+        }
+        topBar.addView(styleToggleBtn)
 
         topStatusDot = TextView(this).apply {
             textSize = 11f
@@ -141,15 +188,15 @@ class MainActivity : Activity() {
         }
         topBar.addView(topStatusDot)
 
-        // Live Theme Skin Strip (inspired by ryoku.dev)
+        // Theme Skin Strip
         val themeScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(10) }
+            ).apply { topMargin = dp(8) }
         }
-        root.addView(themeScroll)
+        topBarWrap.addView(themeScroll)
 
         val themeStrip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         themeScroll.addView(themeStrip)
@@ -158,37 +205,41 @@ class MainActivity : Activity() {
             val active = theme == t
             themeStrip.addView(Button(this).apply {
                 text = if (active) "• ${theme.label}" else theme.label
-                textSize = 11.5f
+                textSize = 11f
                 typeface = Typeface.MONOSPACE
                 setTextColor(Color.parseColor(if (active) "#FFFFFF" else t.mutedHex))
                 background = pill(if (active) t.accentHex else t.surfaceHex, t.borderHex, 8)
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    dp(32)
-                ).apply { setMargins(0, 0, dp(6), 0) }
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(30)).apply {
+                    setMargins(0, 0, dp(6), 0)
+                }
                 setPadding(dp(10), 0, dp(10), 0)
-                minWidth = 0
-                minimumWidth = 0
+                minWidth = 0; minimumWidth = 0
                 setOnClickListener {
                     if (settings.uiTheme != theme) {
                         settings = settings.copy(uiTheme = theme)
-                        PetPrefs.save(this@MainActivity, settings)
-                        if (CatPetService.isRunning) {
-                            startService(Intent(this@MainActivity, CatPetService::class.java).setAction(CatPetService.ACTION_RELOAD))
-                        }
+                        saveAndReload()
                         rebuildScreen()
                     }
                 }
             })
         }
 
-        // Responsive Bento Grid (2 columns on PC desktop, 1 column on narrow screens)
+        // Scrollable Bento Grid Body
+        val scroll = ScrollView(this).apply {
+            descendantFocusability = ViewGroup.FOCUS_BEFORE_DESCENDANTS
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+        outer.addView(scroll)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(4), dp(20), dp(28))
+            isFocusableInTouchMode = true
+        }
+        scroll.addView(root)
+
         val grid = LinearLayout(this).apply {
             orientation = if (isWide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(12) }
         }
         root.addView(grid)
 
@@ -221,13 +272,14 @@ class MainActivity : Activity() {
         stageCard.addView(monoTag("01 // INTERACTIVE STAGE (HOVER OR TAP)", t))
 
         previewView = PreviewStageView(this, t).apply {
-            setPet(selectedAnimal, selectedVariant, selectedAccessory)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(138))
+            setStyle(settings.renderStyle)
+            setPet(selectedAnimal, selectedVariant, selectedOutfit, selectedHeadwear)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(136))
         }
         stageCard.addView(previewView)
 
         statusText = TextView(this).apply {
-            textSize = 13f
+            textSize = 12.5f
             typeface = Typeface.MONOSPACE
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, dp(10))
@@ -258,7 +310,7 @@ class MainActivity : Activity() {
             setOnClickListener {
                 if (CatPetService.isRunning) {
                     startService(Intent(this@MainActivity, CatPetService::class.java).setAction(CatPetService.ACTION_STOP))
-                    toggleBtn.postDelayed({ refreshButtons() }, 200)
+                    toggleBtn.postDelayed({ refreshButtons() }, 220)
                 } else {
                     startPetService()
                 }
@@ -266,7 +318,7 @@ class MainActivity : Activity() {
         }
         stageCard.addView(toggleBtn)
 
-        // LEFT 02 // INTERACTIONS
+        // LEFT 02 // INTERACTIONS & PET HOUSE
         val actCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = lithicCard(t)
@@ -277,7 +329,7 @@ class MainActivity : Activity() {
             ).apply { topMargin = dp(12) }
         }
         leftCol.addView(actCard)
-        actCard.addView(monoTag("02 // TOYS & INTERACTIONS", t))
+        actCard.addView(monoTag("02 // TOYS, LASER & PET HOUSE", t))
 
         fun addActionRow(items: List<Triple<String, String, String>>) {
             val row = LinearLayout(this).apply {
@@ -290,11 +342,11 @@ class MainActivity : Activity() {
             for ((label, bg, action) in items) {
                 row.addView(Button(this).apply {
                     text = label
-                    textSize = 12f
+                    textSize = 11.5f
                     typeface = Typeface.MONOSPACE
                     setTextColor(Color.parseColor(if (bg == t.surfaceAltHex) t.inkHex else "#FFFFFF"))
                     background = pill(bg, t.borderHex)
-                    layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(3), 0, dp(3), 0) }
+                    layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply { setMargins(dp(3), 0, dp(3), 0) }
                     setOnClickListener {
                         if (!CatPetService.isRunning) startPetService()
                         toggleBtn.postDelayed({
@@ -316,7 +368,8 @@ class MainActivity : Activity() {
         addActionRow(
             listOf(
                 Triple("PARTY", t.surfaceAltHex, CatPetService.ACTION_PARTY),
-                Triple("NAP ALL", t.surfaceAltHex, CatPetService.ACTION_NAP_ALL)
+                Triple("CALL HOME", t.surfaceAltHex, CatPetService.ACTION_CALL_HOME),
+                Triple("RELEASE", t.surfaceAltHex, CatPetService.ACTION_RELEASE_HOME)
             )
         )
 
@@ -348,7 +401,7 @@ class MainActivity : Activity() {
             setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         })
 
-        // RIGHT 04 // COMPANION STUDIO
+        // RIGHT 04 // COMPANION STUDIO (Name, 12 Species, 16 Skins, 7 Outfits, 8 Headwear)
         val studioCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = lithicCard(t)
@@ -357,61 +410,89 @@ class MainActivity : Activity() {
         rightCol.addView(studioCard)
         studioCard.addView(monoTag("04 // COMPANION STUDIO", t))
 
-        val animals = AnimalType.entries
         studioCard.addView(TextView(this).apply {
-            text = "Species"
+            text = "Pet Name"
             textSize = 12f
             setTextColor(Color.parseColor(t.mutedHex))
         })
-        studioCard.addView(Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, animals.map { it.label })
-            setSelection(animals.indexOf(selectedAnimal).coerceAtLeast(0))
-            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
-                    selectedAnimal = animals[pos]
-                    previewView.setPet(selectedAnimal, selectedVariant, selectedAccessory)
-                }
-                override fun onNothingSelected(p: AdapterView<*>?) {}
+        val nameRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(4); bottomMargin = dp(8) }
+        }
+        studioCard.addView(nameRow)
+
+        nameInput = EditText(this).apply {
+            setText(settings.squad.firstOrNull()?.name ?: selectedAnimal.defaultName)
+            hint = "Enter pet name..."
+            setTextColor(Color.parseColor(t.inkHex))
+            setHintTextColor(Color.parseColor(t.mutedHex))
+            textSize = 14f
+            inputType = InputType.TYPE_CLASS_TEXT
+            background = pill(t.surfaceAltHex, t.borderHex, 8)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                rightMargin = dp(6)
             }
+            clearFocus()
+        }
+        nameRow.addView(nameInput)
+
+        val randomNames = listOf("Mochi", "Kuro", "Yuzu", "Boba", "Pabu", "Chonk", "Lottie", "Sora", "Nori", "Tofu")
+        nameRow.addView(Button(this).apply {
+            text = "RANDOM"
+            textSize = 11f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.parseColor(t.inkHex))
+            background = pill(t.surfaceAltHex, t.borderHex, 8)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36))
+            setPadding(dp(10), 0, dp(10), 0)
+            setOnClickListener { nameInput.setText(randomNames.random()) }
         })
+
+        fun addPicker(label: String, items: List<String>, initialIdx: Int, onPick: (Int) -> Unit) {
+            studioCard.addView(TextView(this).apply {
+                text = label
+                textSize = 12f
+                setTextColor(Color.parseColor(t.mutedHex))
+                setPadding(0, dp(6), 0, dp(2))
+            })
+            studioCard.addView(Spinner(this).apply {
+                adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, items)
+                setSelection(initialIdx.coerceAtLeast(0))
+                onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                    override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) = onPick(pos)
+                    override fun onNothingSelected(p: AdapterView<*>?) {}
+                }
+            })
+        }
+
+        val animals = AnimalType.entries
+        addPicker("Species (12 Animals)", animals.map { it.label }, animals.indexOf(selectedAnimal)) { pos ->
+            selectedAnimal = animals[pos]
+            previewView.setPet(selectedAnimal, selectedVariant, selectedOutfit, selectedHeadwear)
+        }
 
         val variants = PetVariant.entries
-        studioCard.addView(TextView(this).apply {
-            text = "Coat Palette"
-            textSize = 12f
-            setTextColor(Color.parseColor(t.mutedHex))
-            setPadding(0, dp(8), 0, 0)
-        })
-        studioCard.addView(Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, variants.map { it.displayName })
-            setSelection(variants.indexOf(selectedVariant).coerceAtLeast(0))
-            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
-                    selectedVariant = variants[pos]
-                    previewView.setPet(selectedAnimal, selectedVariant, selectedAccessory)
-                }
-                override fun onNothingSelected(p: AdapterView<*>?) {}
-            }
-        })
+        addPicker("Coat Skin (16 Palettes)", variants.map { it.displayName }, variants.indexOf(selectedVariant)) { pos ->
+            selectedVariant = variants[pos]
+            previewView.setPet(selectedAnimal, selectedVariant, selectedOutfit, selectedHeadwear)
+        }
 
-        val accs = PetAccessory.entries
-        studioCard.addView(TextView(this).apply {
-            text = "Accessory"
-            textSize = 12f
-            setTextColor(Color.parseColor(t.mutedHex))
-            setPadding(0, dp(8), 0, 0)
-        })
-        studioCard.addView(Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, accs.map { it.label })
-            setSelection(accs.indexOf(selectedAccessory).coerceAtLeast(0))
-            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
-                    selectedAccessory = accs[pos]
-                    previewView.setPet(selectedAnimal, selectedVariant, selectedAccessory)
-                }
-                override fun onNothingSelected(p: AdapterView<*>?) {}
-            }
-        })
+        val outfits = PetOutfit.entries
+        addPicker("Outfit / Clothes", outfits.map { it.label }, outfits.indexOf(selectedOutfit)) { pos ->
+            selectedOutfit = outfits[pos]
+            previewView.setPet(selectedAnimal, selectedVariant, selectedOutfit, selectedHeadwear)
+        }
+
+        val headwears = PetHeadwear.entries
+        addPicker("Headwear & Collar", headwears.map { it.label }, headwears.indexOf(selectedHeadwear)) { pos ->
+            selectedHeadwear = headwears[pos]
+            previewView.setPet(selectedAnimal, selectedVariant, selectedOutfit, selectedHeadwear)
+        }
 
         val squadBtns = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -423,15 +504,16 @@ class MainActivity : Activity() {
         studioCard.addView(squadBtns)
 
         squadBtns.addView(Button(this).apply {
-            text = "SET MAIN"
+            text = "UPDATE #1"
             textSize = 12f
             typeface = Typeface.MONOSPACE
             setTextColor(Color.WHITE)
             background = pill(t.accentHex)
             layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { rightMargin = dp(4) }
             setOnClickListener {
+                val nm = nameInput.text.toString().trim().ifBlank { selectedAnimal.defaultName }
                 val updated = settings.squad.toMutableList()
-                val slot = PetSlot(1, selectedAnimal, selectedVariant, selectedAccessory)
+                val slot = PetSlot(1, nm, selectedAnimal, selectedVariant, selectedOutfit, selectedHeadwear)
                 if (updated.isEmpty()) updated.add(slot) else updated[0] = slot
                 settings = settings.copy(squad = updated)
                 saveAndReload()
@@ -440,7 +522,7 @@ class MainActivity : Activity() {
         })
 
         squadBtns.addView(Button(this).apply {
-            text = "+ ADD TO SQUAD (5)"
+            text = "+ ADD PET (MAX 5)"
             textSize = 12f
             typeface = Typeface.MONOSPACE
             setTextColor(Color.parseColor(t.inkHex))
@@ -448,8 +530,9 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { leftMargin = dp(4) }
             setOnClickListener {
                 if (settings.squad.size < 5) {
+                    val nm = nameInput.text.toString().trim().ifBlank { selectedAnimal.defaultName }
                     val nextId = (settings.squad.maxOfOrNull { it.id } ?: 0) + 1
-                    val updated = settings.squad + PetSlot(nextId, selectedAnimal, selectedVariant, selectedAccessory)
+                    val updated = settings.squad + PetSlot(nextId, nm, selectedAnimal, selectedVariant, selectedOutfit, selectedHeadwear)
                     settings = settings.copy(squad = updated)
                     saveAndReload()
                     refreshSquadChips()
@@ -458,7 +541,7 @@ class MainActivity : Activity() {
         })
 
         studioCard.addView(TextView(this).apply {
-            text = "Active Squad (tap to remove)"
+            text = "Active Squad (tap a pet to remove)"
             textSize = 11.5f
             typeface = Typeface.MONOSPACE
             setTextColor(Color.parseColor(t.mutedHex))
@@ -468,7 +551,7 @@ class MainActivity : Activity() {
         squadContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         studioCard.addView(squadContainer)
 
-        // RIGHT 05 // SYSTEM PHYSICS
+        // RIGHT 05 // SYSTEM, HOUSE & PHYSICS
         val cfgCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = lithicCard(t)
@@ -479,12 +562,33 @@ class MainActivity : Activity() {
             ).apply { topMargin = dp(12) }
         }
         rightCol.addView(cfgCard)
-        cfgCard.addView(monoTag("05 // SYSTEM & PHYSICS", t))
+        cfgCard.addView(monoTag("05 // HOUSE, DISPLAY & PHYSICS", t))
+
+        val houseStyles = HouseStyle.entries
+        cfgCard.addView(TextView(this).apply {
+            text = "Corner Pet House Style"
+            textSize = 12f
+            setTextColor(Color.parseColor(t.mutedHex))
+        })
+        cfgCard.addView(Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, houseStyles.map { it.label })
+            setSelection(houseStyles.indexOf(settings.houseStyle).coerceAtLeast(0))
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                    if (settings.houseStyle != houseStyles[pos]) {
+                        settings = settings.copy(houseStyle = houseStyles[pos])
+                        saveAndReload()
+                    }
+                }
+                override fun onNothingSelected(p: AdapterView<*>?) {}
+            }
+        })
 
         val sizeLabel = TextView(this).apply {
-            text = "Scale: ${settings.sizeDp}dp"
+            text = "Pet Scale: ${settings.sizeDp}dp"
             textSize = 13f
             setTextColor(Color.parseColor(t.inkHex))
+            setPadding(0, dp(8), 0, 0)
         }
         cfgCard.addView(sizeLabel)
         cfgCard.addView(SeekBar(this).apply {
@@ -493,7 +597,7 @@ class MainActivity : Activity() {
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
                     val v = 68 + p
-                    sizeLabel.text = "Scale: ${v}dp"
+                    sizeLabel.text = "Pet Scale: ${v}dp"
                     if (fromUser) {
                         settings = settings.copy(sizeDp = v)
                         saveAndReload()
@@ -538,28 +642,33 @@ class MainActivity : Activity() {
             })
         }
 
+        addToggle("Show Interactable Corner Pet House", settings.houseEnabled) {
+            settings = settings.copy(houseEnabled = it); saveAndReload()
+        }
+        addToggle("Always Show Pet Nameplates", settings.showNameplates) {
+            settings = settings.copy(showNameplates = it); saveAndReload()
+        }
         addToggle("Jump on App Windows & Chat Boxes", settings.allowBoxJumping) {
-            settings = settings.copy(allowBoxJumping = it)
-            saveAndReload()
+            settings = settings.copy(allowBoxJumping = it); saveAndReload()
         }
         addToggle("Climb Screen Edges & Top Bar", settings.allowClimbing) {
-            settings = settings.copy(allowClimbing = it)
-            saveAndReload()
+            settings = settings.copy(allowClimbing = it); saveAndReload()
         }
         addToggle("Retro Chimes & Sound Effects", settings.soundEnabled) {
-            settings = settings.copy(soundEnabled = it)
-            saveAndReload()
+            settings = settings.copy(soundEnabled = it); saveAndReload()
         }
 
-        return scroll
+        outer.requestFocus()
+        return outer
     }
 
     private fun refreshSquadChips() {
         val t = settings.uiTheme
         squadContainer.removeAllViews()
         settings.squad.forEachIndexed { idx, slot ->
+            val outfitStr = if (slot.outfit == PetOutfit.NONE) "" else " • ${slot.outfit.label}"
             squadContainer.addView(Button(this).apply {
-                text = "0${idx + 1} // ${slot.animal.label} • ${slot.variant.displayName} • ${slot.accessory.label}" +
+                text = "0${idx + 1} // ${slot.name} (${slot.animal.label} • ${slot.variant.displayName}$outfitStr)" +
                     if (settings.squad.size > 1) "  [×]" else ""
                 textSize = 11.5f
                 typeface = Typeface.MONOSPACE
@@ -642,10 +751,12 @@ class MainActivity : Activity() {
         }
     }
 
-    private class PreviewStageView(context: Context, private val theme: UiTheme) : View(context) {
+    private class PreviewStageView(context: Context, theme: UiTheme) : View(context) {
         private var animal = AnimalType.CAT
         private var variant = PetVariant.GINGER
-        private var acc = PetAccessory.BELL_COLLAR
+        private var outfit = PetOutfit.NONE
+        private var hw = PetHeadwear.BELL_COLLAR
+        private var style = RenderStyle.HD_SMOOTH
         private var animTime = 0f
         private var happyUntil = 0L
         private var lookX = 0f
@@ -683,10 +794,13 @@ class MainActivity : Activity() {
             }
         }
 
-        fun setPet(a: AnimalType, v: PetVariant, a2: PetAccessory) {
-            animal = a
-            variant = v
-            acc = a2
+        fun setStyle(s: RenderStyle) {
+            style = s
+            invalidate()
+        }
+
+        fun setPet(a: AnimalType, v: PetVariant, o: PetOutfit, h: PetHeadwear) {
+            animal = a; variant = v; outfit = o; hw = h
             invalidate()
         }
 
@@ -703,27 +817,17 @@ class MainActivity : Activity() {
 
             val s = min(width, height) * 0.86f
             val happy = System.currentTimeMillis() < happyUntil
-            val pose = if (happy) PetPose.HAPPY else if ((animTime.toInt() % 5) == 4) PetPose.SIT else PetPose.WALK
+            val pose = if (happy) PetPose.HAPPY else if ((animTime.toInt() % 6) == 5) PetPose.SIT else PetPose.WALK
             val blink = (animTime % 3.4f) > 3.25f
 
             canvas.save()
             canvas.translate((width - s) * 0.5f, (height - s) * 0.5f)
-            HdPetRenderer.drawPet(
-                canvas = canvas,
-                animal = animal,
-                variant = variant,
-                accessory = acc,
-                pose = pose,
-                sizePx = s,
-                facingRight = true,
-                animTime = animTime,
-                lookX = lookX,
-                lookY = lookY,
-                isBlinking = blink
-            )
-            if (happy) {
-                HdPetRenderer.drawHeart(canvas, s * 0.72f, s * 0.22f, s * 0.06f, 230)
+            if (style == RenderStyle.PIXEL_RETRO) {
+                PixelPetRenderer.drawPet(canvas, animal, variant, outfit, hw, pose, s, facingRight = true, animTime = animTime)
+            } else {
+                HdPetRenderer.drawPet(canvas, animal, variant, outfit, hw, pose, s, facingRight = true, animTime = animTime, lookX = lookX, lookY = lookY, isBlinking = blink)
             }
+            if (happy) HdPetRenderer.drawHeart(canvas, s * 0.72f, s * 0.22f, s * 0.06f, 230)
             canvas.restore()
         }
     }
