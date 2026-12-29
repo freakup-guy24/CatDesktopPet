@@ -62,7 +62,7 @@ class PixelPetView(
     var animTime = Random.nextFloat() * 4f
     var happyTimer = 0f
     var spinDeg = 0f
-    var isHovered = false
+    var cursorHovered = false
     var greetCooldown = 0f
     var standingBox: PlatformRect? = null
 
@@ -102,16 +102,16 @@ class PixelPetView(
         setOnGenericMotionListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_HOVER_ENTER -> {
-                    isHovered = true
+                    cursorHovered = true
                     if (Random.nextFloat() < 0.55f) spawnParticle(0)
                     true
                 }
                 MotionEvent.ACTION_HOVER_MOVE -> {
-                    isHovered = true
+                    cursorHovered = true
                     true
                 }
                 MotionEvent.ACTION_HOVER_EXIT -> {
-                    isHovered = false
+                    cursorHovered = false
                     true
                 }
                 else -> false
