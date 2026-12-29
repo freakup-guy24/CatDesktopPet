@@ -309,7 +309,7 @@ object HdPetRenderer {
             }
             else -> {
                 val earTop = hy - (if (animal == AnimalType.FOX) 26f else 23f) - perk
-                fill.color = if (animal == AnimalType.FOX || animal == AnimalType.SIAMESE.defaultVariant.let { v == PetVariant.SIAMESE }) v.c2 else v.c1
+                fill.color = if (animal == AnimalType.FOX || v == PetVariant.SIAMESE) v.c2 else v.c1
                 path.reset()
                 path.moveTo((hx - 14f) * u, (hy - 6f) * u)
                 path.lineTo((hx - 15f) * u, earTop * u)
