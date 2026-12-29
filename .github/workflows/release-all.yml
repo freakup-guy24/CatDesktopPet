@@ -1,0 +1,123 @@
+name: Release All Snapshots (Multi-Arch APKs)
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/release-all.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  release-snapshot:
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: ["v26.0.1", "v26.0.2", "v26.0.3"]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Snapshot Tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.tag }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Inject ABI Splits for 32-bit, 64-bit, x86_64 & Universal
+        run: |
+          python3 - << 'PY'
+          from pathlib import Path
+          p = Path("app/build.gradle.kts")
+          txt = p.read_text()
+          if "splits {" not in txt:
+              block = '''    splits {
+                  abi {
+                      isEnable = true
+                      reset()
+                      include("armeabi-v7a", "arm64-v8a", "x86_64")
+                      isUniversalApk = true
+                  }
+              }
+
+              buildTypes {'''
+              txt = txt.replace("    buildTypes {", block, 1)
+              p.write_text(txt)
+          PY
+
+      - name: Build Multi-Arch APKs
+        run: gradle assembleDebug --no-daemon
+
+      - name: Package & Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ matrix.tag }}
+        run: |
+          mkdir -p dist
+          OUT="app/build/outputs/apk/debug"
+          ls -la "$OUT"
+          cp "$OUT/app-armeabi-v7a-debug.apk" "dist/RyokuPets-${TAG}-32bit-armeabi-v7a.apk"
+          cp "$OUT/app-arm64-v8a-debug.apk"   "dist/RyokuPets-${TAG}-64bit-arm64-v8a.apk"
+          cp "$OUT/app-x86_64-debug.apk"      "dist/RyokuPets-${TAG}-pc-x86_64.apk"
+          cp "$OUT/app-universal-debug.apk"   "dist/RyokuPets-${TAG}-universal-all.apk"
+
+          case "$TAG" in
+            v26.0.1)
+              TITLE="v26.0.1 — Classic Desktop Cat"
+              NOTES="### 1st Snapshot
+          - Classic offline Cat desktop pet
+          - Mouse hover, petting hearts, drag-and-toss physics, and screen-edge climbing
+
+          **Which APK should I download?**
+          - **Modern Android Phone (64-bit):** \`64bit-arm64-v8a.apk\`
+          - **Older Android Phone (32-bit):** \`32bit-armeabi-v7a.apk\`
+          - **Android PC (CapivaOS / x86_64):** \`pc-x86_64.apk\`
+          - **Not sure? Works on everything:** \`universal-all.apk\`"
+              ;;
+            v26.0.2)
+              TITLE="v26.0.2 — Pixel Pets Studio"
+              NOTES="### 2nd Snapshot
+          - 6 retro 16x16 pixel-art animals (Cat, Shiba, Fox, Bunny, Duck, Panda) & 12 color variants
+          - Up to 4 pets roaming & greeting each other
+          - Bouncing Yarn Toy, Snacks, 8-bit retro sounds, and Accessibility Box Radar
+
+          **Which APK should I download?**
+          - **Modern Android Phone (64-bit):** \`64bit-arm64-v8a.apk\`
+          - **Older Android Phone (32-bit):** \`32bit-armeabi-v7a.apk\`
+          - **Android PC (CapivaOS / x86_64):** \`pc-x86_64.apk\`
+          - **Not sure? Works on everything:** \`universal-all.apk\`"
+              ;;
+            v26.0.3)
+              TITLE="v26.0.3 — Ryoku Pets HD (Latest)"
+              NOTES="### 3rd Snapshot (Latest)
+          - **Ryoku Lithic UI** with 6 live theme skins (Vantablack, Tokyo Night, Rose Pine, Osaka Jade, Kanagawa, Paper Latte)
+          - New **Torii + Cat** adaptive logo
+          - **8 Smooth HD Animals:** Cat, Shiba Inu, Kitsune Fox, Bunny, Red Panda, Duckling, Penguin & Capybara (with yuzu orange!)
+          - **13 Coat Palettes + 6 Accessories** (Bell Collar, Scarf, Sakura Clip, Crown, Shades)
+          - **Laser Chase Mode**, Yarn Toy, Snacks, Quick Action Menu, and **App & Chat Box Jumping**
+
+          **Which APK should I download?**
+          - **Modern Android Phone (64-bit):** \`64bit-arm64-v8a.apk\`
+          - **Older Android Phone (32-bit):** \`32bit-armeabi-v7a.apk\`
+          - **Android PC (CapivaOS / x86_64):** \`pc-x86_64.apk\`
+          - **Not sure? Works on everything:** \`universal-all.apk\`"
+              ;;
+          esac
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.apk --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
+          else
+            gh release create "$TAG" dist/*.apk --title "$TITLE" --notes "$NOTES"
+          fi
