@@ -6,15 +6,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 enum class UiTheme(
-    val label: String,
-    val bgHex: String,
-    val surfaceHex: String,
-    val surfaceAltHex: String,
-    val borderHex: String,
-    val inkHex: String,
-    val mutedHex: String,
-    val accentHex: String,
-    val goodHex: String
+    val label: String, val bgHex: String, val surfaceHex: String, val surfaceAltHex: String,
+    val borderHex: String, val inkHex: String, val mutedHex: String, val accentHex: String, val goodHex: String
 ) {
     VANTABLACK("Vantablack", "#09090C", "#111116", "#181820", "#262632", "#F4F4F6", "#8E8E9E", "#E5484D", "#30A46C"),
     TOKYO_NIGHT("Tokyo Night", "#16161E", "#1A1B26", "#24283B", "#343B58", "#C0CAF5", "#7AA2F7", "#BB9AF7", "#9ECE6A"),
@@ -24,16 +17,14 @@ enum class UiTheme(
     LATTE("Paper Latte", "#EFF1F5", "#FFFFFF", "#E6E9EF", "#CCD0DA", "#4C4F69", "#7C7F93", "#D20F39", "#40A02B")
 }
 
-enum class RenderStyle(val label: String) {
-    HD_SMOOTH("HD Smooth"),
-    PIXEL_RETRO("Pixel 16-Bit")
+enum class RenderStyle(val label: String) { HD_SMOOTH("HD Smooth"), PIXEL_CUSTOM("Pixel Mode") }
+enum class MischiefLevel(val label: String, val desc: String) {
+    OFF("Calm (Off)", "Pets behave politely."),
+    GENTLE("Gentle Tease", "Cheeky quotes & cute pawprints."),
+    PLAYFUL("Playful Pest", "Climbs over UI & jumps to tease you."),
+    CHAOS("Chaos Mode", "Can playfully hit Back, Home, or pull shade!")
 }
-
-enum class HouseStyle(val label: String) {
-    MINKA("Japanese Minka"),
-    CABIN("Cozy Wood Cabin"),
-    CYBER_POD("Cyber Dome Pod")
-}
+enum class HouseStyle(val label: String) { MINKA("Japanese Minka"), CABIN("Cozy Wood Cabin"), CYBER_POD("Cyber Dome Pod") }
 
 enum class AnimalType(val label: String, val defaultName: String, val defaultVariant: PetVariant) {
     CAT("Cat", "Mochi", PetVariant.GINGER),
@@ -47,17 +38,10 @@ enum class AnimalType(val label: String, val defaultName: String, val defaultVar
     AXOLOTL("Axolotl", "Lottie", PetVariant.SAKURA),
     FROG("Tree Frog", "Kero", PetVariant.MATCHA),
     HAMSTER("Hamster", "Peanut", PetVariant.CORGI),
-    DRAGON("Mini Dragon", "Ryoku", PetVariant.CYBER)
+    DRAGON("Mini Dragon", "Ryoku", PetVariant.VOID)
 }
 
-enum class PetVariant(
-    val displayName: String,
-    val c1: Int, // Primary coat
-    val c2: Int, // Secondary / shading / patches
-    val c3: Int, // Belly / cheeks / paws
-    val c4: Int, // Nose / blush / inner ear / beak
-    val c5: Int  // Eyes
-) {
+enum class PetVariant(val displayName: String, val c1: Int, val c2: Int, val c3: Int, val c4: Int, val c5: Int) {
     GINGER("Ginger Tabby", Color.parseColor("#F59E42"), Color.parseColor("#C86418"), Color.parseColor("#FFF0DC"), Color.parseColor("#FF85A1"), Color.parseColor("#241B18")),
     TUXEDO("Tuxedo", Color.parseColor("#2B2E3A"), Color.parseColor("#161820"), Color.parseColor("#F8F9FC"), Color.parseColor("#FF85A1"), Color.parseColor("#4ADE80")),
     CALICO("Calico", Color.parseColor("#FFFDF9"), Color.parseColor("#EF8332"), Color.parseColor("#2B2730"), Color.parseColor("#FF9EB5"), Color.parseColor("#2E221D")),
@@ -76,49 +60,16 @@ enum class PetVariant(
     GHOST("Spirit Cyan", Color.parseColor("#A5F3FC"), Color.parseColor("#0891B2"), Color.parseColor("#ECFEFF"), Color.parseColor("#F472B6"), Color.parseColor("#083344"))
 }
 
-enum class PetOutfit(val label: String) {
-    NONE("No Outfit"),
-    HOODIE("Cozy Hoodie"),
-    OVERALLS("Denim Overalls"),
-    WIZARD_CAPE("Wizard Cape"),
-    RIBBON_VEST("Ribbon Vest"),
-    SWEATER("Striped Sweater"),
-    NINJA("Ryoku Ninja")
-}
+enum class PetOutfit(val label: String) { NONE("No Outfit"), HOODIE("Cozy Hoodie"), OVERALLS("Denim Overalls"), WIZARD_CAPE("Wizard Cape"), RIBBON_VEST("Ribbon Vest"), SWEATER("Striped Sweater"), NINJA("Ryoku Ninja") }
+enum class PetHeadwear(val label: String) { NONE("No Headwear"), BELL_COLLAR("Bell Collar"), SCARF("Cozy Scarf"), SAKURA("Sakura Clip"), CROWN("Mini Crown"), SHADES("Cool Shades"), WITCH_HAT("Witch Hat"), HEADPHONES("Headphones") }
+enum class ToyType(val label: String, val isSnack: Boolean) { LASER("Laser Dot", false), YARN("Yarn Ball", false), FISH("Taiyaki Fish", true), BONE("Treat Bone", true), CARROT("Carrot", true), BERRY("Strawberry", true), YUZU("Yuzu Orange", true) }
 
-enum class PetHeadwear(val label: String) {
-    NONE("No Headwear"),
-    BELL_COLLAR("Bell Collar"),
-    SCARF("Cozy Scarf"),
-    SAKURA("Sakura Clip"),
-    CROWN("Mini Crown"),
-    SHADES("Cool Shades"),
-    WITCH_HAT("Witch Hat"),
-    HEADPHONES("Headphones")
-}
-
-enum class ToyType(val label: String, val isSnack: Boolean) {
-    LASER("Laser Dot", false),
-    YARN("Yarn Ball", false),
-    FISH("Taiyaki Fish", true),
-    BONE("Treat Bone", true),
-    CARROT("Carrot", true),
-    BERRY("Strawberry", true),
-    YUZU("Yuzu Orange", true)
-}
-
-data class PetSlot(
-    val id: Int,
-    val name: String,
-    val animal: AnimalType,
-    val variant: PetVariant,
-    val outfit: PetOutfit = PetOutfit.NONE,
-    val headwear: PetHeadwear = PetHeadwear.BELL_COLLAR
-)
+data class PetSlot(val id: Int, val name: String, val animal: AnimalType, val variant: PetVariant, val outfit: PetOutfit = PetOutfit.NONE, val headwear: PetHeadwear = PetHeadwear.BELL_COLLAR)
 
 data class PetSettings(
     val uiTheme: UiTheme = UiTheme.VANTABLACK,
     val renderStyle: RenderStyle = RenderStyle.HD_SMOOTH,
+    val pixelResolution: Int = 64,
     val houseEnabled: Boolean = true,
     val houseStyle: HouseStyle = HouseStyle.MINKA,
     val houseXRatio: Float = 0.90f,
@@ -128,110 +79,72 @@ data class PetSettings(
     val taskbarOffsetDp: Int = 0,
     val allowClimbing: Boolean = true,
     val allowBoxJumping: Boolean = true,
-    val soundEnabled: Boolean = true
+    val soundEnabled: Boolean = true,
+    val mischiefLevel: MischiefLevel = MischiefLevel.GENTLE,
+    val allowAppControl: Boolean = false,
+    val waterGoalMl: Int = 3000,
+    val waterReminderMins: Int = 45,
+    val eyeBreakMins: Int = 30
 )
 
-data class PlatformRect(
-    val left: Int,
-    val top: Int,
-    val right: Int,
-    val bottom: Int,
-    val isWindowTop: Boolean
-)
+data class PlatformRect(val left: Int, val top: Int, val right: Int, val bottom: Int, val isWindowTop: Boolean)
 
 object BoxRadar {
-    @Volatile
-    var isServiceConnected: Boolean = false
-
-    @Volatile
-    var boxes: List<PlatformRect> = emptyList()
+    @Volatile var isServiceConnected: Boolean = false
+    @Volatile var activeService: BoxAwarenessService? = null
+    @Volatile var currentPkg: String = ""
+    @Volatile var boxes: List<PlatformRect> = emptyList()
 }
 
 object PetPrefs {
-    private const val PREFS_NAME = "ryoku_pets_prefs"
-    private const val KEY_THEME = "ui_theme"
-    private const val KEY_STYLE = "render_style"
-    private const val KEY_HOUSE_ON = "house_on"
-    private const val KEY_HOUSE_STYLE = "house_style"
-    private const val KEY_HOUSE_X = "house_x"
-    private const val KEY_NAMES = "show_names"
-    private const val KEY_SQUAD = "squad_json"
-    private const val KEY_SIZE_DP = "size_dp"
-    private const val KEY_OFFSET_DP = "offset_dp"
-    private const val KEY_CLIMBING = "climbing"
-    private const val KEY_BOX_JUMP = "box_jump"
-    private const val KEY_SOUND = "sound_on"
-
-    fun load(context: Context): PetSettings {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val theme = UiTheme.entries.firstOrNull { it.name == prefs.getString(KEY_THEME, UiTheme.VANTABLACK.name) } ?: UiTheme.VANTABLACK
-        val style = RenderStyle.entries.firstOrNull { it.name == prefs.getString(KEY_STYLE, RenderStyle.HD_SMOOTH.name) } ?: RenderStyle.HD_SMOOTH
-        val hStyle = HouseStyle.entries.firstOrNull { it.name == prefs.getString(KEY_HOUSE_STYLE, HouseStyle.MINKA.name) } ?: HouseStyle.MINKA
-
+    private const val PREFS = "ryoku_pets_prefs"
+    fun load(c: Context): PetSettings {
+        val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val theme = UiTheme.entries.firstOrNull { it.name == p.getString("ui_theme", UiTheme.VANTABLACK.name) } ?: UiTheme.VANTABLACK
+        val rawStyle = p.getString("render_style", RenderStyle.HD_SMOOTH.name)
+        val style = if (rawStyle == "PIXEL_RETRO" || rawStyle == RenderStyle.PIXEL_CUSTOM.name) RenderStyle.PIXEL_CUSTOM else RenderStyle.HD_SMOOTH
+        val hStyle = HouseStyle.entries.firstOrNull { it.name == p.getString("house_style", HouseStyle.MINKA.name) } ?: HouseStyle.MINKA
+        val mischief = MischiefLevel.entries.firstOrNull { it.name == p.getString("mischief_lvl", MischiefLevel.GENTLE.name) } ?: MischiefLevel.GENTLE
         val squad = mutableListOf<PetSlot>()
-        val rawJson = prefs.getString(KEY_SQUAD, null)
-        if (!rawJson.isNullOrBlank()) {
+        p.getString("squad_json", null)?.let { raw ->
             try {
-                val arr = JSONArray(rawJson)
+                val arr = JSONArray(raw)
                 for (i in 0 until arr.length()) {
-                    val obj = arr.getJSONObject(i)
-                    val animal = AnimalType.entries.firstOrNull { it.name == obj.optString("animal") } ?: AnimalType.CAT
-                    val variant = PetVariant.entries.firstOrNull { it.name == obj.optString("variant") } ?: animal.defaultVariant
-                    val outfit = PetOutfit.entries.firstOrNull { it.name == obj.optString("outfit") } ?: PetOutfit.NONE
-                    val hwRaw = obj.optString("headwear", obj.optString("acc"))
-                    val headwear = PetHeadwear.entries.firstOrNull { it.name == hwRaw } ?: PetHeadwear.BELL_COLLAR
-                    val name = obj.optString("name").ifBlank { animal.defaultName }
-                    squad.add(PetSlot(obj.optInt("id", i + 1), name, animal, variant, outfit, headwear))
+                    val o = arr.getJSONObject(i)
+                    val a = AnimalType.entries.firstOrNull { it.name == o.optString("animal") } ?: AnimalType.CAT
+                    val v = PetVariant.entries.firstOrNull { it.name == o.optString("variant") } ?: a.defaultVariant
+                    val out = PetOutfit.entries.firstOrNull { it.name == o.optString("outfit") } ?: PetOutfit.NONE
+                    val hw = PetHeadwear.entries.firstOrNull { it.name == o.optString("headwear", o.optString("acc")) } ?: PetHeadwear.BELL_COLLAR
+                    squad.add(PetSlot(o.optInt("id", i + 1), o.optString("name").ifBlank { a.defaultName }, a, v, out, hw))
                 }
-            } catch (_: Exception) {
-            }
+            } catch (_: Exception) {}
         }
-        if (squad.isEmpty()) {
-            squad.add(PetSlot(1, "Mochi", AnimalType.CAT, PetVariant.GINGER, PetOutfit.NONE, PetHeadwear.BELL_COLLAR))
-        }
+        if (squad.isEmpty()) squad.add(PetSlot(1, "Mochi", AnimalType.CAT, PetVariant.GINGER, PetOutfit.NONE, PetHeadwear.BELL_COLLAR))
         return PetSettings(
-            uiTheme = theme,
-            renderStyle = style,
-            houseEnabled = prefs.getBoolean(KEY_HOUSE_ON, true),
-            houseStyle = hStyle,
-            houseXRatio = prefs.getFloat(KEY_HOUSE_X, 0.90f).coerceIn(0.02f, 0.98f),
-            showNameplates = prefs.getBoolean(KEY_NAMES, false),
-            squad = squad.take(5),
-            sizeDp = prefs.getInt(KEY_SIZE_DP, 104).coerceIn(68, 164),
-            taskbarOffsetDp = prefs.getInt(KEY_OFFSET_DP, 0).coerceIn(0, 140),
-            allowClimbing = prefs.getBoolean(KEY_CLIMBING, true),
-            allowBoxJumping = prefs.getBoolean(KEY_BOX_JUMP, true),
-            soundEnabled = prefs.getBoolean(KEY_SOUND, true)
+            uiTheme = theme, renderStyle = style, pixelResolution = p.getInt("pixel_res", 64).coerceIn(24, 128),
+            houseEnabled = p.getBoolean("house_on", true), houseStyle = hStyle, houseXRatio = p.getFloat("house_x", 0.90f).coerceIn(0.02f, 0.98f),
+            showNameplates = p.getBoolean("show_names", false), squad = squad.take(5),
+            sizeDp = p.getInt("size_dp", 104).coerceIn(68, 164), taskbarOffsetDp = p.getInt("offset_dp", 0).coerceIn(0, 140),
+            allowClimbing = p.getBoolean("climbing", true), allowBoxJumping = p.getBoolean("box_jump", true), soundEnabled = p.getBoolean("sound_on", true),
+            mischiefLevel = mischief, allowAppControl = p.getBoolean("app_ctrl", false),
+            waterGoalMl = p.getInt("water_goal_ml", 3000).coerceIn(1000, 6000),
+            waterReminderMins = p.getInt("water_mins", 45).coerceIn(10, 180),
+            eyeBreakMins = p.getInt("eye_mins", 30).coerceIn(10, 120)
         )
     }
 
-    fun save(context: Context, settings: PetSettings) {
+    fun save(c: Context, s: PetSettings) {
         val arr = JSONArray()
-        settings.squad.take(5).forEachIndexed { idx, slot ->
-            arr.put(
-                JSONObject()
-                    .put("id", if (slot.id > 0) slot.id else idx + 1)
-                    .put("name", slot.name.ifBlank { slot.animal.defaultName })
-                    .put("animal", slot.animal.name)
-                    .put("variant", slot.variant.name)
-                    .put("outfit", slot.outfit.name)
-                    .put("headwear", slot.headwear.name)
-            )
+        s.squad.take(5).forEachIndexed { idx, slot ->
+            arr.put(JSONObject().put("id", if (slot.id > 0) slot.id else idx + 1).put("name", slot.name.ifBlank { slot.animal.defaultName })
+                .put("animal", slot.animal.name).put("variant", slot.variant.name).put("outfit", slot.outfit.name).put("headwear", slot.headwear.name))
         }
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_THEME, settings.uiTheme.name)
-            .putString(KEY_STYLE, settings.renderStyle.name)
-            .putBoolean(KEY_HOUSE_ON, settings.houseEnabled)
-            .putString(KEY_HOUSE_STYLE, settings.houseStyle.name)
-            .putFloat(KEY_HOUSE_X, settings.houseXRatio)
-            .putBoolean(KEY_NAMES, settings.showNameplates)
-            .putString(KEY_SQUAD, arr.toString())
-            .putInt(KEY_SIZE_DP, settings.sizeDp)
-            .putInt(KEY_OFFSET_DP, settings.taskbarOffsetDp)
-            .putBoolean(KEY_CLIMBING, settings.allowClimbing)
-            .putBoolean(KEY_BOX_JUMP, settings.allowBoxJumping)
-            .putBoolean(KEY_SOUND, settings.soundEnabled)
-            .apply()
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("ui_theme", s.uiTheme.name).putString("render_style", s.renderStyle.name).putInt("pixel_res", s.pixelResolution)
+            .putBoolean("house_on", s.houseEnabled).putString("house_style", s.houseStyle.name).putFloat("house_x", s.houseXRatio)
+            .putBoolean("show_names", s.showNameplates).putString("squad_json", arr.toString()).putInt("size_dp", s.sizeDp)
+            .putInt("offset_dp", s.taskbarOffsetDp).putBoolean("climbing", s.allowClimbing).putBoolean("box_jump", s.allowBoxJumping)
+            .putBoolean("sound_on", s.soundEnabled).putString("mischief_lvl", s.mischiefLevel.name).putBoolean("app_ctrl", s.allowAppControl)
+            .putInt("water_goal_ml", s.waterGoalMl).putInt("water_mins", s.waterReminderMins).putInt("eye_mins", s.eyeBreakMins).apply()
     }
 }
